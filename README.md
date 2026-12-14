@@ -1,0 +1,95 @@
+# Hunsterverse models
+
+3D models of every armour piece (male and female) and every weapon of Monster Hunter Frontier Z, as web-ready
+glTF binary (`.glb`) files, for the Hunsterverse community site
+[frontier.hunsterverse.net](https://frontier.hunsterverse.net/). Served as a static GitHub Pages site of its own
+(the main site has its own 1 GB limit). `index.html` is a small browser: pick an armour slot or weapon kind and the
+game's id, or a whole set.
+
+**Licence note.** The models and textures are game assets © CAPCOM CO., LTD., converted from the game client and
+shown for the Hunsterverse community; they are not covered by any licence of this repository. The viewer code in
+`viewer/` is the Hunsterverse project's; three.js (`viewer/vendor/three/`) is MIT-licensed
+(`viewer/vendor/three/LICENSE`).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `armour/m/<slot>/<model>.glb`, `armour/f/<slot>/<model>.glb` | one armour model; slot = `head`, `chest`, `arms`, `waist`, `legs`; `<model>` = the model id from the armour record (not the piece id: many pieces share a model) |
+| `weapon/w<letter><nnn>.glb` | one weapon model, named as in the client: model id 24 = `we024` (letter `e` + id / 1000, nnn = id % 1000) |
+| `manifest/armour-<slot>.json` | piece id -> model id per gender |
+| `manifest/weapon.json` | melee / ranged weapon id -> model id, and class |
+| `manifest/summary.json` | build counts, sizes, models the client lacks, failures |
+| `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
+| `index.html` | the browser |
+
+Counts (build of 14 Dec 2026, live client data v1.46, mhfdat SHA-256 `fe1eb4cf…`): 21,570 files (8,509 male
+armour, 8,541 female armour, 4,520 weapons), 611.5 MB; 476 more model ids are byte-identical to one of those and
+point at it through `alias`. 43 referenced models are in no client we have (only placeholder rows use them; every
+piece and weapon the main site lists has a model).
+
+## Manifests
+
+`manifest/armour-<slot>.json`:
+
+```json
+{"slot": "head", "path": "armour/{g}/head/{model}.glb",
+ "m": [null, 15, 15, 16, ...], "f": [null, 17, 17, 18, ...],
+ "missing": {"m": [7482, ...], "f": []}, "failed": {"m": [], "f": []},
+ "alias": {"armour/m/head/1234.glb": "armour/m/head/1200.glb"}, "source": {...}, "_about": "..."}
+```
+
+`m[id]` / `f[id]` is the model the male / female hunter wears for piece `id` (the game's id, as on
+`/equipment.html?slot=head&id=<id>`), or `null`: that gender cannot wear it (armour record +4 bit 0 male, bit 1
+female), or its model is in `missing` (not in the client) or `failed` (did not convert). File = `path` with `{g}`
+and `{model}` filled in, then `alias[file]` if there is one.
+
+`manifest/weapon.json`: `melee[id]` / `ranged[id]` = model id or `null` (`missing`, `failed` as above);
+file = `weapon/` + `w` + chr(101 + model / 1000) + (model % 1000, 3 digits) + `.glb`, then `alias`.
+`class[kind][id]` indexes `classes` (Great Sword ... Magnet Spike, the client's class order).
+
+`viewer/viewer.js` exports `armourPath(manifest, id, gender)`, `weaponPath(manifest, kind, id)` and
+`weaponFile(model)` that do exactly this.
+
+## What the files are
+
+- Armour pieces are seated on that gender's full 21-bone hunter skeleton (from the client's base legs file), so the
+  five pieces of a set loaded into one scene line up with no gaps; T-pose (bind pose), metres, Y up, front +Z.
+  Bare skin inside a piece uses skin tone 0. Each glb keeps its skin (joints and weights) for later animation.
+- Weapons are as the client stores them. Multi-part weapons are one file holding every part the weapon file has,
+  each placed as held: Lance and Sword and Shield = weapon + shield (2 meshes), Dual Swords and Tonfa = the pair,
+  Switch Axe F, Magnet Spike = 1-5 meshes. Gunlance files hold the gunlance only (one mesh): the shield the game
+  draws with it is not in the weapon file (where it comes from is not traced). Bowguns are one model (the ranged
+  record's parts byte is not followed); Bows are one mesh.
+- Textures are the game's own 128 x 128 (some 64 x 64) palette PNGs, unchanged. No dyes.
+- Geometry is meshopt-compressed (`gltfpack -cc -kn -km`); three.js needs `MeshoptDecoder` (vendored).
+- The Khronos glTF validator reports 0 errors (324 sampled files: 300 random, the first file of every weapon class,
+  the weapons with the most parts) and 2 warnings per file from gltfpack's quantized skinned-mesh node
+  (`NODE_SKINNED_MESH_NON_ROOT`, `NODE_SKINNED_MESH_LOCAL_TRANSFORMS`); three.js renders them correctly.
+
+## How it is built
+
+From the private client-research repository (hvmhfz_re), with the game client and a decoded mhfdat.bin:
+
+```sh
+python3 tools/models/build_models.py --out /path/to/this/repo      # incremental; --max-seconds S to split a run
+python3 tools/models/build_models.py --out DIR --sample 300 sample.txt && node tools/models/validate_glb.js sample.txt
+```
+
+It converts each model with `tools/models/fmod.py`, packs it with gltfpack, writes the manifests and
+`manifest/summary.json`, and keeps `.build-state.json` (git-ignored) so a re-run rebuilds only what changed. A full
+build took about 37 minutes with 2 worker processes on a 4-CPU machine.
+
+## CORS
+
+GitHub Pages answers every request with `Access-Control-Allow-Origin: *` (checked on frontier.hunsterverse.net's
+own Pages responses, 14 Dec 2026; GitHub's documentation does not mention the header), so the main site can fetch
+the manifests and glb files from this site. GitHub Pages limits: published site at most 1 GB, soft 100 GB/month
+bandwidth, deployments time out after 10 minutes
+([docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)).
+
+## Serve locally
+
+```sh
+python3 -m http.server 8382    # then http://127.0.0.1:8382/ and http://127.0.0.1:8382/viewer/demo.html
+```

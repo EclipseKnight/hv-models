@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunsterverse models: Monster Hunter Frontier Z armour and weapons in 3D</title>
+<meta name="description" content="3D models of every armour piece and weapon of Monster Hunter Frontier Z, for the Hunsterverse community site.">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1d22; color: #e8e2d0; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid #333842; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  select, input, button { background: #2c3038; color: inherit; border: 1px solid #4a505c; border-radius: 4px; padding: 6px 8px; font: inherit; }
+  input[type=number] { width: 6.5em; }
+  button { cursor: pointer; }
+  button.on { background: #7a3b22; border-color: #c46a3a; }
+  #set { display: none; gap: 6px; flex-wrap: wrap; }
+  #set label { display: flex; gap: 4px; align-items: center; }
+  #stage { flex: 1; min-height: 300px; position: relative; }
+  #info { padding: 6px 8px; font-size: 12px; opacity: .85; border-top: 1px solid #333842; }
+  footer { padding: 4px 8px 8px; font-size: 11px; opacity: .6; }
+  a { color: #e0a070; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hunsterverse models</h1>
+  <select id="kind" aria-label="What to show">
+    <option value="head">Head</option><option value="chest">Chest</option><option value="arms">Arms</option>
+    <option value="waist">Waist</option><option value="legs">Legs</option>
+    <option value="melee">Melee weapon</option><option value="ranged">Ranged weapon</option>
+    <option value="set">Whole set</option>
+  </select>
+  <span id="one"><button id="prev" aria-label="Previous id">&lt;</button>
+    <input id="id" type="number" min="1" value="1" aria-label="Id"><button id="next" aria-label="Next id">&gt;</button></span>
+  <span id="set">
+    <label>Head <input type="number" min="0" data-slot="head"></label>
+    <label>Chest <input type="number" min="0" data-slot="chest"></label>
+    <label>Arms <input type="number" min="0" data-slot="arms"></label>
+    <label>Waist <input type="number" min="0" data-slot="waist"></label>
+    <label>Legs <input type="number" min="0" data-slot="legs"></label>
+    <label><select id="wkind" aria-label="Weapon kind"><option value="melee">Melee</option><option value="ranged">Ranged</option></select>
+      <input type="number" min="0" id="wid" aria-label="Weapon id"></label>
+    <button id="go">Show</button>
+  </span>
+  <button id="m" class="on">Male</button><button id="f">Female</button>
+  <button id="reset">Reset view</button>
+</header>
+<div id="stage"></div>
+<div id="info">Loading…</div>
+<footer>Ids are the game's, as on <a href="https://frontier.hunsterverse.net/">frontier.hunsterverse.net</a> equipment pages.
+  Game assets © CAPCOM, shown for the Hunsterverse community. Drag to orbit, wheel or pinch to zoom.</footer>
+<script type="module">
+import { createViewer } from './viewer/viewer.js';
+
+const $ = (id) => document.getElementById(id);
+const viewer = createViewer($('stage'), { base: './' });
+const names = {}; // best effort: the site's name lists (CORS: GitHub Pages sends Access-Control-Allow-Origin: *)
+function nameOf(slot, id) {
+  if (!(slot in names)) {
+    names[slot] = null;
+    fetch('https://frontier.hunsterverse.net/data/equipment/' + slot + '/names.json').then((r) => r.json())
+      .then((d) => { names[slot] = d.names; if ($('kind').value === slot) show(); }).catch(() => {});
+  }
+  const row = names[slot] && names[slot][id];
+  return Array.isArray(row) ? row[0] : '';
+}
+
+function state() {
+  const q = new URLSearchParams(location.search);
+  return { kind: q.get('slot') || 'head', id: +(q.get('id') || 1), g: q.get('g') === 'f' ? 'f' : 'm', q };
+}
+
+async function show(push) {
+  const kind = $('kind').value, g = viewer.gender, id = +$('id').value;
+  const q = new URLSearchParams({ slot: kind });
+  let r, label;
+  $('one').style.display = kind === 'set' ? 'none' : '';
+  $('set').style.display = kind === 'set' ? 'flex' : 'none';
+  const weapon = kind === 'melee' || kind === 'ranged';
+  $('m').style.display = $('f').style.display = weapon ? 'none' : '';
+  $('m').classList.toggle('on', g === 'm');
+  $('f').classList.toggle('on', g === 'f');
+  $('info').textContent = 'Loading…';
+  if (kind === 'set') {
+    const set = { gender: g };
+    for (const i of document.querySelectorAll('#set input[data-slot]')) {
+      if (i.value !== '') { set[i.dataset.slot] = +i.value; q.set(i.dataset.slot, i.value); }
+    }
+    if ($('wid').value !== '') { set.weapon = [$('wkind').value, +$('wid').value]; q.set($('wkind').value, $('wid').value); }
+    r = await viewer.showSet(set);
+    label = 'Set';
+  } else {
+    q.set('id', id);
+    r = weapon ? await viewer.showWeapon(kind, id) : await viewer.showPiece(kind, id, g);
+    label = (nameOf(kind, id) || kind + ' ' + id);
+  }
+  if (!weapon) q.set('g', g);
+  history[push ? 'pushState' : 'replaceState'](null, '', '?' + q);
+  if (r.message === 'superseded') return;
+  $('info').textContent = r.ok ? `${label}: ${r.files.join(', ')}${r.message ? ' (' + r.message + ')' : ''}`
+    : `${label}: ${r.message}`;
+  document.body.dataset.ready = r.ok ? 'ok' : 'none';
+}
+
+function load() {
+  const s = state();
+  $('kind').value = s.kind;
+  $('id').value = s.id;
+  for (const i of document.querySelectorAll('#set input[data-slot]')) i.value = s.q.get(i.dataset.slot) || '';
+  for (const k of ['melee', 'ranged']) if (s.q.get(k)) { $('wkind').value = k; $('wid').value = s.q.get(k); }
+  viewer.setGender(s.g);
+  show();
+}
+
+$('kind').onchange = () => show(true);
+$('id').onchange = () => show(true);
+$('prev').onclick = () => { $('id').value = Math.max(0, +$('id').value - 1); show(); };
+$('next').onclick = () => { $('id').value = +$('id').value + 1; show(); };
+$('go').onclick = () => show(true);
+$('m').onclick = () => { viewer.setGender('m'); show(); };
+$('f').onclick = () => { viewer.setGender('f'); show(); };
+$('reset').onclick = () => viewer.resetView();
+window.addEventListener('popstate', load);
+window.viewer = viewer;
+load();
+</script>
+</body>
+</html>

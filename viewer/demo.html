@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View in 3D: drop-in module demo</title>
+<style>body { max-width: 900px; margin: 0 auto; padding: 12px; background: #111318; color: #e8e2d0; font: 14px system-ui, sans-serif; }
+  .hvm-open { background: #7a3b22; color: #fff; border: 1px solid #c46a3a; border-radius: 4px; padding: 6px 12px; cursor: pointer; }</style>
+<script src="hv-models.js" data-base="../" defer></script>
+</head>
+<body>
+<h1>View in 3D (demo of viewer/hv-models.js)</h1>
+<p>What an equipment page would do: nothing of three.js loads until a button is pressed.</p>
+<h2>Rathalos Helm (head 29)</h2><div id="piece"></div>
+<h2>Red Wing (melee 42)</h2><div id="weapon"></div>
+<h2>A set</h2><div id="set"></div>
+<script>
+  addEventListener('DOMContentLoaded', function () {
+    HvModels.button(document.getElementById('piece'), { slot: 'head', id: 29 });
+    HvModels.button(document.getElementById('weapon'), { slot: 'melee', id: 42 });
+    HvModels.button(document.getElementById('set'), { set: { head: 29, chest: 32, arms: 32, waist: 36, legs: 33,
+      weapon: ['melee', 42] } }, 'View set in 3D');
+  });
+</script>
+</body>
+</html>

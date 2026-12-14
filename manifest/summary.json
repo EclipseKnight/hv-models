@@ -1,0 +1,182 @@
+{
+ "source": {
+  "mhfdat_sha256": "fe1eb4cf4aa193310367d9200bc7d64bea0bad7346d5a1f90eba55e5363f5a7a",
+  "tool_version": 1
+ },
+ "referenced_models": 22089,
+ "distinct_files": 21570,
+ "aliases": 476,
+ "built": 21570,
+ "failed": {},
+ "missing_in_client": [
+  "armour/m/arms/1651.glb",
+  "armour/m/arms/1901.glb",
+  "armour/m/chest/1651.glb",
+  "armour/m/chest/1901.glb",
+  "armour/m/head/1651.glb",
+  "armour/m/head/1901.glb",
+  "armour/m/legs/1651.glb",
+  "armour/m/legs/1901.glb",
+  "armour/m/waist/1651.glb",
+  "armour/m/waist/1901.glb",
+  "weapon/wf920.glb",
+  "weapon/wf921.glb",
+  "weapon/wf922.glb",
+  "weapon/wf923.glb",
+  "weapon/wf924.glb",
+  "weapon/wf925.glb",
+  "weapon/wf926.glb",
+  "weapon/wf927.glb",
+  "weapon/wf928.glb",
+  "weapon/wf929.glb",
+  "weapon/wf930.glb",
+  "weapon/wf931.glb",
+  "weapon/wf932.glb",
+  "weapon/wf933.glb",
+  "weapon/wf934.glb",
+  "weapon/wf935.glb",
+  "weapon/wf936.glb",
+  "weapon/wf937.glb",
+  "weapon/wf938.glb",
+  "weapon/wf939.glb",
+  "weapon/wf989.glb",
+  "weapon/wf990.glb",
+  "weapon/wf991.glb",
+  "weapon/wf992.glb",
+  "weapon/wf993.glb",
+  "weapon/wf994.glb",
+  "weapon/wf995.glb",
+  "weapon/wf996.glb",
+  "weapon/wf997.glb",
+  "weapon/wf998.glb",
+  "weapon/wf999.glb",
+  "weapon/wh982.glb",
+  "weapon/wh983.glb"
+ ],
+ "bytes": 611523276,
+ "by_kind": {
+  "armour/m": {
+   "files": 8509,
+   "bytes": 234877096
+  },
+  "armour/f": {
+   "files": 8541,
+   "bytes": 244226088
+  },
+  "weapon": {
+   "files": 4520,
+   "bytes": 132420092
+  }
+ },
+ "weapon_meshes_by_class": {
+  "Great Sword": {
+   "1": 2524,
+   "2": 1312,
+   "3": 75,
+   "4": 3,
+   "6": 3,
+   "5": 6
+  },
+  "Long Sword": {
+   "1": 1636,
+   "3": 49,
+   "2": 224,
+   "4": 12
+  },
+  "Hammer": {
+   "1": 1532,
+   "2": 250,
+   "3": 23,
+   "4": 6
+  },
+  "Lance": {
+   "2": 1420,
+   "3": 111,
+   "5": 16,
+   "6": 39,
+   "4": 106
+  },
+  "Gunlance": {
+   "1": 1272,
+   "3": 84,
+   "2": 175,
+   "4": 12,
+   "6": 3
+  },
+  "Sword and Shield": {
+   "2": 2122,
+   "3": 86,
+   "6": 55,
+   "4": 119,
+   "5": 7,
+   "7": 3
+  },
+  "Dual Swords": {
+   "2": 1669,
+   "4": 162,
+   "3": 19,
+   "6": 58,
+   "8": 7
+  },
+  "Hunting Horn": {
+   "1": 1285,
+   "3": 48,
+   "2": 130,
+   "5": 9,
+   "4": 4
+  },
+  "Tonfa": {
+   "6": 22,
+   "2": 324,
+   "4": 86,
+   "3": 2
+  },
+  "Switch Axe F": {
+   "2": 35,
+   "4": 19,
+   "1": 209,
+   "3": 30,
+   "5": 4
+  },
+  "Magnet Spike": {
+   "2": 52,
+   "1": 69,
+   "3": 9,
+   "4": 4
+  },
+  "Light Bowgun": {
+   "1": 1030,
+   "3": 21,
+   "2": 76,
+   "5": 2
+  },
+  "Heavy Bowgun": {
+   "1": 826,
+   "2": 174,
+   "3": 36
+  },
+  "Bow": {
+   "1": 1892,
+   "2": 126,
+   "3": 26,
+   "4": 7
+  }
+ },
+ "pending": 0,
+ "first_file_of_class": {
+  "Great Sword": "weapon/we000.glb",
+  "Long Sword": "weapon/we138.glb",
+  "Hammer": "weapon/we004.glb",
+  "Lance": "weapon/we006.glb",
+  "Gunlance": "weapon/we278.glb",
+  "Sword and Shield": "weapon/we007.glb",
+  "Dual Swords": "weapon/we290.glb",
+  "Hunting Horn": "weapon/we231.glb",
+  "Tonfa": "weapon/wi008.glb",
+  "Switch Axe F": "weapon/wi959.glb",
+  "Magnet Spike": "weapon/wk451.glb",
+  "Light Bowgun": "weapon/we011.glb",
+  "Heavy Bowgun": "weapon/we013.glb",
+  "Bow": "weapon/we304.glb"
+ }
+}
