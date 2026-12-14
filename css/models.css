@@ -1,0 +1,41 @@
+/* This site's own parts, on the main site's look (css/site.css). */
+.site-nav nav{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:860px){
+  .mv-wide{display:none}
+  .site-nav .nav-cta{margin-left:0;white-space:normal;text-align:center;line-height:1.3;padding:8px 10px}
+}
+
+/* the viewer */
+.mv-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin:0 0 14px}
+.mv-field{display:flex;flex-direction:column}
+.mv-field .search-label{margin-bottom:6px}
+.mv-id{display:flex;gap:6px;align-items:center}
+.mv-id input{width:7.5em}
+.mv-set{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.mv-set input{width:6.5em}
+.mv-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.mv-genders{display:inline-flex;gap:6px}
+.panel .ghost-btn{min-height:44px}
+.panel .ghost-btn[aria-pressed="true"]{background:linear-gradient(#2c1c11,#1a110a);border-color:var(--frame);color:var(--gold-bright)}
+.mv-stage-box{position:relative;height:min(70vh,640px);min-height:300px;border:1px solid var(--frame);border-radius:6px;overflow:hidden;
+  background:#1b130d}
+.mv-stage{position:absolute;inset:0;touch-action:none}
+.mv-info{margin:10px 0 0;overflow-wrap:anywhere}
+
+/* the picture grid */
+.mv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.mv-tile{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;height:100%;padding:8px;cursor:pointer;
+  border:1px solid var(--line);border-radius:6px;background:var(--parchment-3);color:var(--ink);font:600 .84rem/1.3 var(--font-ui);text-align:center}
+.mv-tile:hover,.mv-tile:focus-visible{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.mv-tile img{display:block;width:128px;height:128px;max-width:100%;object-fit:contain;border-radius:5px;
+  background:radial-gradient(circle at 50% 40%,#3a2717,#1a110a 75%)}
+.mv-tile-name{overflow-wrap:anywhere}
+.mv-tile-id{font:.75rem var(--font-mono);color:var(--ink-soft)}
+.mv-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0 0;font:.85rem var(--font-ui);color:var(--ink-soft)}
+@media (max-width:720px){
+  .mv-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+  .mv-tile img{width:96px;height:96px}
+  .mv-buttons{margin-left:0}
+  .mv-stage-box{height:62vh}
+  .search input{min-width:0;width:100%}
+}

@@ -1,10 +1,10 @@
 # Hunsterverse models
 
-3D models of every armour piece (male and female) and every weapon of Monster Hunter Frontier Z, as web-ready
+3D models of every armour piece (male and female) and every weapon of Monster Hunter Frontier ZZ, as web-ready
 glTF binary (`.glb`) files, for the Hunsterverse community site
 [frontier.hunsterverse.net](https://frontier.hunsterverse.net/). Served as a static GitHub Pages site of its own
-(the main site has its own 1 GB limit). `index.html` is a small browser: pick an armour slot or weapon kind and the
-game's id, or a whole set.
+(the main site has its own 1 GB limit). `index.html` is the browser, in the main site's look: pick an armour slot or weapon
+kind and the game's id, or a whole set, or browse every model by its picture.
 
 **Licence note.** The models and textures are game assets © CAPCOM CO., LTD., converted from the game client and
 shown for the Hunsterverse community; they are not covered by any licence of this repository. The viewer code in
@@ -23,7 +23,9 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `thumb/armour/m/<slot>/<model>.webp`, `thumb/armour/f/<slot>/<model>.webp`, `thumb/weapon/<name>.webp` | a picture of each model file: 256 x 256 WebP, transparent background (see "Pictures") |
 | `manifest/thumbs.json` | picture size, format, the camera rule of each kind, counts, failures |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
-| `index.html` | the browser |
+| `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
+| `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
+| `css/models.css` | this site's own parts |
 
 Counts (build of 14 Dec 2026, live client data v1.46, mhfdat SHA-256 `fe1eb4cf…`): 21,570 files (8,509 male
 armour, 8,541 female armour, 4,520 weapons), 611.5 MB; 476 more model ids are byte-identical to one of those and
@@ -102,6 +104,18 @@ own Pages responses, 14 Dec 2026; GitHub's documentation does not mention the he
 the manifests and glb files from this site. GitHub Pages limits: published site at most 1 GB, soft 100 GB/month
 bandwidth, deployments time out after 10 minutes
 ([docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)).
+
+## Addresses (deep links)
+
+`index.html` opens what its address names; the main site's "Open on the models site" links use these:
+
+- `?slot=head|chest|arms|waist|legs&id=<piece id>&g=m|f`: one armour piece for a male or female hunter;
+- `?slot=melee|ranged&id=<weapon id>`: one weapon;
+- `?slot=set&head=&chest=&arms=&waist=&legs=&melee=<id>|ranged=<id>&g=m|f`: a whole set (any part may be left out).
+
+The main site (`js/models.js` there) loads `viewer/viewer.js?v=1` from this site on a visitor's first "View in 3D"
+and the manifests and pictures from here; its address of this site is one constant (`BASE`), for the move to
+models.hunsterverse.net. Keep `viewer.js`'s `createViewer` API and the manifests' format, or bump `?v=` on both sides.
 
 ## Serve locally
 

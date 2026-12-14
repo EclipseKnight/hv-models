@@ -1,6 +1,7 @@
 # The viewer, ready to drop into the main site
 
-Nothing here is in the main site yet: the equipment pages are being reworked first. To integrate:
+The main site uses its own `js/models.js` (pictures in its lists, a 3D window in its modal) and imports `viewer.js`
+from this site (`viewer/viewer.js?v=1`), so this folder is not copied there. To use the drop-in elsewhere:
 
 1. Copy this folder (`hv-models.js`, `viewer.js`, `vendor/`) to the main site, e.g. `/js/hv-models/`. (It can also
    be loaded from the models site directly: ES modules cross-origin need CORS, which GitHub Pages sends. Hosting

@@ -4,16 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>View in 3D: drop-in module demo</title>
-<style>body { max-width: 900px; margin: 0 auto; padding: 12px; background: #111318; color: #e8e2d0; font: 14px system-ui, sans-serif; }
-  .hvm-open { background: #7a3b22; color: #fff; border: 1px solid #c46a3a; border-radius: 4px; padding: 6px 12px; cursor: pointer; }</style>
+<link rel="icon" href="../assets/favicon.png?v=1">
+<link rel="stylesheet" href="../css/site.css?v=1">
+<style>.hvm-open { display: inline-flex; padding: 8px 13px; cursor: pointer; border: 1px solid var(--line); border-radius: 3px;
+    background: var(--parchment-3); color: var(--ink); font: 700 .7rem/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+  .hvm-open:hover { border-color: var(--gold); color: var(--wax); }
+  .panel h3 { margin: 18px 0 8px; font-size: 1.05rem; } .panel h3:first-of-type { margin-top: 0; }</style>
 <script src="hv-models.js" data-base="../" defer></script>
 </head>
 <body>
-<h1>View in 3D (demo of viewer/hv-models.js)</h1>
-<p>What an equipment page would do: nothing of three.js loads until a button is pressed.</p>
-<h2>Rathalos Helm (head 29)</h2><div id="piece"></div>
-<h2>Red Wing (melee 42)</h2><div id="weapon"></div>
-<h2>A set</h2><div id="set"></div>
+<header class="site-nav"><div class="wrap">
+  <a class="brand" href="https://frontier.hunsterverse.net/" aria-label="Hunsterverse Z home"><img class="brand-logo" src="../assets/hunsterverse.webp" alt="Hunsterverse Z" width="90" height="64"></a>
+  <nav aria-label="Main"><a class="navlink" href="../">All models</a><a class="navlink nav-cta" href="https://frontier.hunsterverse.net/">Back to frontier.hunsterverse.net</a></nav>
+</div></header>
+<main class="page wrap">
+<div class="page-head"><p class="kicker">Hunsterverse models</p><h1>View in 3D: the drop-in script</h1>
+<p class="page-sub">A demo of viewer/hv-models.js, what an equipment page would do: nothing of three.js loads until a button is pressed.</p></div>
+<section class="panel"><div class="panel-head"><h2>Demo</h2></div>
+<h3>Rathalos Helm (head 29)</h3><div id="piece"></div>
+<h3>Red Wing (melee 42)</h3><div id="weapon"></div>
+<h3>A set</h3><div id="set"></div>
+</section>
+</main>
+<footer class="site-foot"><div class="wrap"><p>Game assets © CAPCOM CO., LTD., shown for the Hunsterverse community; three.js is MIT-licensed.</p></div></footer>
 <script>
   addEventListener('DOMContentLoaded', function () {
     HvModels.button(document.getElementById('piece'), { slot: 'head', id: 29 });
