@@ -53,19 +53,19 @@
   "weapon/wh982.glb",
   "weapon/wh983.glb"
  ],
- "bytes": 611523276,
+ "bytes": 611521776,
  "by_kind": {
-  "armour/m": {
-   "files": 8509,
-   "bytes": 234877096
-  },
   "armour/f": {
    "files": 8541,
    "bytes": 244226088
   },
   "weapon": {
    "files": 4520,
-   "bytes": 132420092
+   "bytes": 132418592
+  },
+  "armour/m": {
+   "files": 8509,
+   "bytes": 234877096
   }
  },
  "weapon_meshes_by_class": {

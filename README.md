@@ -20,6 +20,8 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `manifest/armour-<slot>.json` | piece id -> model id per gender |
 | `manifest/weapon.json` | melee / ranged weapon id -> model id, and class |
 | `manifest/summary.json` | build counts, sizes, models the client lacks, failures |
+| `thumb/armour/m/<slot>/<model>.webp`, `thumb/armour/f/<slot>/<model>.webp`, `thumb/weapon/<name>.webp` | a picture of each model file: 256 x 256 WebP, transparent background (see "Pictures") |
+| `manifest/thumbs.json` | picture size, format, the camera rule of each kind, counts, failures |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser |
 
@@ -79,6 +81,19 @@ python3 tools/models/build_models.py --out DIR --sample 300 sample.txt && node t
 It converts each model with `tools/models/fmod.py`, packs it with gltfpack, writes the manifests and
 `manifest/summary.json`, and keeps `.build-state.json` (git-ignored) so a re-run rebuilds only what changed. A full
 build took about 37 minutes with 2 worker processes on a 4-CPU machine.
+
+## Pictures
+
+Every model file has a picture for lists and item pages: `thumb/` + the glb path with `.webp` instead of `.glb`
+(`armour/m/head/21.glb` -> `thumb/armour/m/head/21.webp`, `weapon/we024.glb` -> `thumb/weapon/we024.webp`).
+Aliases have none of their own: resolve an item through its manifest and `alias` to the glb path first, then take
+that path's picture. 256 x 256 WebP (quality 80) with a transparent background, made for a dark page; show it at
+96-128 CSS px in lists and 256 px on an item page. 21,570 pictures, 164.5 MB.
+
+Angles: armour pieces alone from the front three-quarter (32 degrees to the side, 12 from above; arms hang down,
+both shown), weapons diagonal with the tip to the top right (bowguns from the side, bows facing, tonfas as a
+pair), each framed to fill the picture with a small margin. Drawn by hvmhfz_re's `tools/models/render_thumbs.py`
+with this site's three.js in headless Chromium (incremental; `.thumb-state.json` is git-ignored).
 
 ## CORS
 

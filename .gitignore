@@ -1,2 +1,4 @@
 .build-state.json
 *.part.glb
+.thumb-state.json
+*.webp.part

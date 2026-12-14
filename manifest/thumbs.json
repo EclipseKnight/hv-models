@@ -1,0 +1,398 @@
+{
+ "_about": "Pictures of the models, written by hvmhfz_re tools/models/render_thumbs.py. One square WebP with a transparent background per glb file: the picture of <glb path> is 'thumb/' + <glb path> with '.glb' replaced by '.webp' (armour/m/head/21.glb -> thumb/armour/m/head/21.webp). Item -> picture: resolve the item to its glb path with manifest/armour-<slot>.json or manifest/weapon.json, including their 'alias' map (aliases have no picture of their own), then take that path's picture. 'rules' gives the camera rule of each kind (armour/<slot> or weapon class); 'failed' and 'pending' glb paths have no picture.",
+ "path": "thumb/{glb path without .glb}.webp",
+ "format": "webp",
+ "alpha": true,
+ "size": 256,
+ "quality": 80,
+ "render_version": 1,
+ "glb_files": 21570,
+ "pictures": 21570,
+ "bytes": 164502578,
+ "pending": 0,
+ "by_kind": {
+  "Bow": {
+   "pictures": 332,
+   "bytes": 2875794
+  },
+  "Dual Swords": {
+   "pictures": 429,
+   "bytes": 2818504
+  },
+  "Great Sword": {
+   "pictures": 474,
+   "bytes": 3000520
+  },
+  "Gunlance": {
+   "pictures": 339,
+   "bytes": 1983310
+  },
+  "Hammer": {
+   "pictures": 422,
+   "bytes": 2920060
+  },
+  "Heavy Bowgun": {
+   "pictures": 283,
+   "bytes": 2393732
+  },
+  "Hunting Horn": {
+   "pictures": 324,
+   "bytes": 1981582
+  },
+  "Lance": {
+   "pictures": 390,
+   "bytes": 2091274
+  },
+  "Light Bowgun": {
+   "pictures": 284,
+   "bytes": 1552386
+  },
+  "Long Sword": {
+   "pictures": 420,
+   "bytes": 2197894
+  },
+  "Magnet Spike": {
+   "pictures": 40,
+   "bytes": 358558
+  },
+  "Switch Axe F": {
+   "pictures": 126,
+   "bytes": 1143522
+  },
+  "Sword and Shield": {
+   "pictures": 455,
+   "bytes": 2960848
+  },
+  "Tonfa": {
+   "pictures": 202,
+   "bytes": 1844932
+  },
+  "armour/arms": {
+   "pictures": 3348,
+   "bytes": 25793226
+  },
+  "armour/chest": {
+   "pictures": 3357,
+   "bytes": 31522320
+  },
+  "armour/head": {
+   "pictures": 3783,
+   "bytes": 27960852
+  },
+  "armour/legs": {
+   "pictures": 3298,
+   "bytes": 20052342
+  },
+  "armour/waist": {
+   "pictures": 3264,
+   "bytes": 29050922
+  }
+ },
+ "rules": {
+  "Bow": {
+   "yaw": 15,
+   "pitch": 5,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     90
+    ],
+    [
+     "z",
+     -30
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Dual Swords": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Great Sword": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Gunlance": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Hammer": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Heavy Bowgun": {
+   "yaw": 25,
+   "pitch": 12,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     90
+    ],
+    [
+     "z",
+     -90
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Hunting Horn": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Lance": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Light Bowgun": {
+   "yaw": 25,
+   "pitch": 12,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     90
+    ],
+    [
+     "z",
+     -90
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Long Sword": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Magnet Spike": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Switch Axe F": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Sword and Shield": {
+   "yaw": 0,
+   "pitch": 0,
+   "steps": [
+    [
+     "x",
+     -90
+    ],
+    [
+     "y",
+     20
+    ],
+    [
+     "z",
+     -45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "Tonfa": {
+   "yaw": 25,
+   "pitch": 10,
+   "steps": [
+    [
+     "z",
+     45
+    ]
+   ],
+   "fov": 20,
+   "margin": 0.06
+  },
+  "armour/arms": {
+   "yaw": 32,
+   "pitch": 12,
+   "fov": 20,
+   "margin": 0.06,
+   "armsDown": 80
+  },
+  "armour/chest": {
+   "yaw": 32,
+   "pitch": 12,
+   "fov": 20,
+   "margin": 0.06,
+   "armsDown": 60
+  },
+  "armour/head": {
+   "yaw": 32,
+   "pitch": 12,
+   "fov": 20,
+   "margin": 0.06
+  },
+  "armour/legs": {
+   "yaw": 32,
+   "pitch": 12,
+   "fov": 20,
+   "margin": 0.06
+  },
+  "armour/waist": {
+   "yaw": 32,
+   "pitch": 12,
+   "fov": 20,
+   "margin": 0.06
+  }
+ },
+ "failed": {}
+}
