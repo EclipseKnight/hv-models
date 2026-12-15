@@ -38,6 +38,7 @@
 .mm-controls select{max-width:none;width:100%}
 .mm-check{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;color:var(--ink)}
 .mm-check input{width:20px;height:20px}
+.mm-hd-note{color:var(--ink-soft);font-size:.78rem}
 .mm-card{min-height:3em;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--parchment-3)}
 .mm-card-head{margin:0 0 4px}
 .mm-card-head span{color:var(--ink-soft);font-size:.8rem}

@@ -7,7 +7,7 @@
 // It builds its own controls in a <div class="mmv"> appended to container: the stage (orbit, hover / tap a part:
 // its hitzone card; a ground grid at the standing level), zoom - / +, Reset view, the Motion bar (every motion of the
 // model, Play / Pause, Loop, Follow, speed, frame scrubber), the entry picker (Monster or Form), Quest, State, Colour
-// by (heat map), Show hit capsules, Show ground, Show glow layers, the parts list.
+// by (heat map), Show hit capsules, Show ground, Show glow layers, HD, the parts list.
 // Styles: css/monster-viewer.css beside it (linked once by this module unless the page has link[data-mm-css]).
 // Every file is fetched by an absolute URL made from this module's own URL (import.meta.url): the models site's
 // manifest, monster/<key>.json and .glb, three.js beside it; the motions from their own Pages site (MOTIONS).
@@ -19,6 +19,9 @@
 // Motions (hvmhfz_re tools/models/build_motions.py, part 392): motion/<key>.json lists an entry's motions and names
 // the motion/<file>.bin with the game's keyframes (gzip); the .bin is fetched only when a motion is picked and each
 // motion becomes a three.js clip (sampled at 30 fps, as the game) only then. The idle loop in the glb plays without it.
+// HD (hvmhfz_re part 397): the same entries from the game's HD packs (2x the vertices, 512 px textures as WebP, the
+// normal map and specular mask of every material) on their own Pages site (HD_BASE, manifest.json there lists the keys);
+// an entry without an HD file shows its SD file. Same skeleton node numbers, so the same motion files and capsules.
 import * as THREE from '../viewer/vendor/three/three.module.min.js';
 import { OrbitControls } from '../viewer/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from '../viewer/vendor/three/addons/loaders/GLTFLoader.js';
@@ -32,6 +35,18 @@ const CLASSES = { 0: 'Low Rank', 1: 'High Rank', 3: 'HR100+ and Hardcore', 7: 'G
 const MAIN = 'https://frontier.hunsterverse.net/';
 export const BASE = new URL('../', import.meta.url).href; // the models site (this file is js/monster-viewer.js in it)
 const MOTIONS = 'https://eclipseknight.github.io/hv-models-motions/motion/'; // the motion files live on their own Pages site (hv-models-motions, hvmhfz_re part 392): GitHub Pages sends CORS headers
+/** The HD models' folder (hv-models-hd, a third Pages site: the models site is near Pages' 1 GB); opts.hdBase overrides it. */
+export const HD_BASE = 'https://eclipseknight.github.io/hv-models-hd/monster/';
+const HD_STORE = 'mm-hd'; // localStorage: '1' when the HD box was last ticked
+const hdLists = new Map(); // HD base -> Promise of the Set of keys with an HD file (its ../manifest.json), shared by every viewer
+function hdKeys(base) {
+  if (!hdLists.has(base)) {
+    hdLists.set(base, fetch(new URL('../manifest.json', base).href).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((m) => new Set(m.keys || [])).catch((e) => { hdLists.delete(base); throw e; }));
+  }
+  return hdLists.get(base);
+}
+function storedHd() { try { return localStorage.getItem(HD_STORE) === '1'; } catch (e) { return false; } }
 const FPS = 30, ROT = 2 * Math.PI / 16384, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py; rotation 2 pi / 16384 since part 393, the DLL's own)
 const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -200,6 +215,18 @@ function gameBlend(mat) {
   return true;
 }
 
+// a model's meshes with their materials and textures (an HD model holds three 512 px maps per material)
+function disposeModel(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    for (const m of [].concat(o.material)) {
+      for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+      m.dispose();
+    }
+  });
+}
+
 const secs = (frames) => (frames / FPS).toFixed(frames < 300 ? 1 : 0) + ' s';
 function motionLabel(row, idle) { // row: [id, frames, flags, bones driven]
   const [id, frames, flags, nodes] = row, bits = [secs(frames)];
@@ -260,6 +287,7 @@ function markup(P, o) {
       <label class="mm-check"><input type="checkbox" id="${P}boxes"> Show hit capsules</label>
       <label class="mm-check" title="The level the monster stands on: moves that dig in go below it"><input type="checkbox" id="${P}ground" checked> Show ground</label>
       <label class="mm-check" id="${P}layers-row" title="Layers the game draws over the body with their own blending (glow, charge, cloak); some show only in some states in the game" hidden><input type="checkbox" id="${P}layers" checked> Show glow layers</label>
+      <label class="mm-check" title="The game's HD model: sharper textures and surface detail (normal and specular maps); a bigger download"><input type="checkbox" id="${P}hd"> HD <small class="mm-hd-note" id="${P}hd-note"></small></label>
     </div>
     <div id="${P}card" class="mm-card" aria-live="polite"></div>
     <ul id="${P}parts" class="mm-parts" aria-label="Parts"></ul>
@@ -268,7 +296,7 @@ function markup(P, o) {
 </div>
 <p id="${P}info" class="note-text mv-info" role="status">Loading…</p>`;
 }
-const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
+const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'hd', 'hd-note', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
   'mon', 'cls', 'state', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
 
 /**
@@ -280,17 +308,22 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  *   heat, boxes  Colour by column ('cut' … 'stun', '' = nothing) and Show hit capsules at the start
  *   ground       Show ground at the start (default true)
  *   layers       Show glow layers at the start (default true; the box shows only for a model that has them)
+ *   hd           HD at the start (true / false; default: as the box was last left on this site, else off)
+ *   hdBase       where the HD models are (default HD_BASE; a local server for tests), the folder of <key>.glb / .json
+ *                with manifest.json one level up
  *   pickLabel    the picker's label ('Monster'); optionLabel(entry) its rows (default the entry's name)
  *   compact      true: for a window (no name heading, no link to the main site's page, a smaller stage)
  *   idPrefix     put before every id of the viewer's elements (default '')
- *   status       the element whose data-ready ('', 'ok', 'none') and data-motion ('', 'loading', 'ok', 'error') tell
- *                scripts the state (default the viewer's own root)
+ *   status       the element whose data-ready ('', 'ok', 'none'), data-motion ('', 'loading', 'ok', 'error') and data-hd
+ *                ('hd' or 'sd': the files on show) tell scripts the state (default the viewer's own root)
  *   dir          the camera's direction at the start, [x, y, z] or 'x,y,z'
  *   onChange(params)  called when what is on show changes: params = URLSearchParams m, class, state, heat, boxes,
- *                ground, layers (0 when off), part, motion as the models site's address takes them (monsters.html?<params>)
+ *                ground, layers (0 when off), hd (1 when on), part, motion as the models site's address takes them
+ *                (monsters.html?<params>)
  * API: show(key, keep) -> Promise<bool>, setMotion(value) -> Promise<bool>, setAnimate(on), params(), entry(),
  *   motions(), current(), stepAnimation(t), hoverAt(x, y), partPoint(g), bones(), bounds(), view(dir), resetView(), zoom(f),
- *   setEntries(list), info(text), dispose(); root, renderer, scene, camera, ready (Promise of the first show).
+ *   setEntries(list), info(text), setHd(on) -> Promise<bool>, hd() -> {on, shown: 'hd' | 'sd'}, dispose(); root,
+ *   renderer, scene, camera, ready (Promise of the first show).
  */
 export function mountMonsterViewer(container, opts = {}) {
   const P = opts.idPrefix || '';
@@ -303,6 +336,7 @@ export function mountMonsterViewer(container, opts = {}) {
   const status = opts.status || root;
   const optionLabel = opts.optionLabel || title;
   const onChange = opts.onChange || (() => {});
+  const hdBase = opts.hdBase || HD_BASE;
 
   // ---- the stage ---------------------------------------------------------------------------------------------
   const stage = $('stage');
@@ -372,7 +406,7 @@ export function mountMonsterViewer(container, opts = {}) {
   // ---- state -------------------------------------------------------------------------------------------------
   let list = [], entry = null, info = null, root3 = null, meshes = [], boxes = [], mixer = null, home = null;
   let hover = -1, pinned = -1, showing = 0, mouse = null, frameNo = 0, scrubbing = false, gone = false;
-  let glbIdle = null, motionList = null, act = null, cur = null, motionTok = 0, pose = [], followAt = null;
+  let glbIdle = null, motionList = null, act = null, cur = null, motionTok = 0, pose = [], followAt = null, shownHd = false;
   // cur: the motion playing ({value: 'idle' or the id as a string, frames}) or null for the still pose
   const bones = new Map(); // node id -> [bone, its model-space matrix in the still pose]
 
@@ -630,6 +664,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if ($('boxes').checked) q.set('boxes', '1');
     if (!$('ground').checked) q.set('ground', '0');
     if (!$('layers').checked && !$('layers-row').hidden) q.set('layers', '0');
+    if ($('hd').checked) q.set('hd', '1');
     if (pinned >= 0) q.set('part', pinned);
     if (cur) q.set('motion', cur.value);
     return q;
@@ -655,21 +690,30 @@ export function mountMonsterViewer(container, opts = {}) {
     $('mon').value = e.key;
     $('info').textContent = 'Loading ' + title(e) + '…';
     status.dataset.ready = '';
-    let doc, gltf, list_;
+    let doc, gltf, list_, hd = false, hdNote = '';
+    const files = (base) => Promise.all([
+      fetch(base + e.key + '.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + e.key + '.glb')]);
+    const motionsP = fetch(MOTIONS + e.key + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if ($('hd').checked) { // the HD files where there are any, else (or when they fail) the SD ones
+      try {
+        if ((await hdKeys(hdBase)).has(e.key)) { [doc, gltf] = await files(hdBase); hd = true; } else hdNote = 'no HD file for this one: SD shown';
+      } catch (err) { hdNote = 'HD files not loaded (' + err.message + '): SD shown'; }
+      if (token !== showing || gone) return false;
+    }
     try {
-      [doc, gltf, list_] = await Promise.all([
-        fetch(BASE + 'monster/' + e.key + '.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-        new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASE + 'monster/' + e.key + '.glb'),
-        fetch(MOTIONS + e.key + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+      if (!hd) [doc, gltf] = await files(BASE + 'monster/');
+      list_ = await motionsP;
     } catch (err) {
       if (token === showing && !gone) { $('info').textContent = title(e) + ': the model could not be loaded (' + err.message + ').'; status.dataset.ready = 'none'; }
       return false;
     }
     if (token !== showing || gone) return false;
-    if (root3) { scene.remove(root3); root3.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    if (root3) { scene.remove(root3); disposeModel(root3); }
     if (mixer) mixer.stopAllAction();
     ++motionTok;
     entry = e; info = doc; root3 = gltf.scene; meshes = []; boxes = []; hover = -1; pinned = -1; act = null; cur = null;
+    shownHd = hd; status.dataset.hd = hd ? 'hd' : 'sd'; $('hd-note').textContent = hdNote ? '(' + hdNote + ')' : '';
     motionList = list_ && list_.file ? list_ : null;
     root3.traverse((o) => {
       if (!o.isMesh) return;
@@ -702,6 +746,7 @@ export function mountMonsterViewer(container, opts = {}) {
     mixer.addEventListener('finished', () => motionUiState());
     resize(); // a window that has just opened
     fit();
+    const view = keep && keep.view; // the same view after switching HD on or off
     const ks = Object.keys(info.by_class).sort((a, b) => a - b);
     $('cls').innerHTML = ks.map((k) => `<option value="${k}">${CLASSES[k] || esc(info.by_class[k].name)}</option>`).join('') ||
       '<option value="">No values</option>';
@@ -715,7 +760,7 @@ export function mountMonsterViewer(container, opts = {}) {
     $('m-sub').innerHTML = esc('Monster ' + e.id + (e.official ? ' · official name: ' + e.official : '') + ' · ' + e.file) +
       (e.page && !opts.compact ? ` · <a href="${MAIN}monster.html?m=${encodeURIComponent(e.page)}">drops and data</a>` : '');
     $('m-note').textContent = (info.groups.length ? 'Parts: the game\'s hit capsules (' + (info.list || '') + '), grouped by hitzone row and break part; part names are community labels where known. ' : '') +
-      (e.note ? e.note + ' ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
+      (e.note ? e.note + ' ' : '') + (hd ? 'HD: the game\'s HD model, with its normal and specular maps. ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
       'follow their bones while one plays' + (glbIdle || (motionList && motionList.idle != null) ? '; the idle loop is the ' +
         'standing loop picked by rule (the game\'s own idle id was not traced).' : '.');
     $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom; click it, then W A S D or the arrow keys move, Q / E turn, R / F up and down, Shift faster. ' + (info.groups.length ?
@@ -728,8 +773,28 @@ export function mountMonsterViewer(container, opts = {}) {
     changed();
     if (keep && keep.motion) await setMotion(keep.motion); // a link to a motion: ready once it plays
     if (token !== showing || gone) return false;
+    if (act && keep && keep.time != null) { // the same frame, playing or paused, after switching HD
+      act.time = Math.min(keep.time, act.getClip().duration); act.paused = !!keep.paused; mixer.update(0);
+      followAt = null; follow(); motionUiState(); frameUi();
+    }
+    if (view) { camera.position.copy(view.pos); controls.target.copy(view.target); controls.update(); }
     status.dataset.ready = 'ok';
     return true;
+  }
+
+  // HD on or off: the entry again from the other files, keeping what is on show (quest, state, pinned part, the
+  // motion at its frame, the camera); Colour by, capsules, ground and glow layers are the boxes' own state
+  async function setHd(on) {
+    on = !!on;
+    if ($('hd').checked !== on) $('hd').checked = on;
+    try { localStorage.setItem(HD_STORE, on ? '1' : '0'); } catch (e) { /* storage off: not remembered */ }
+    if (!entry) { changed(); return true; }
+    if (!on) $('hd-note').textContent = '';
+    if (on === shownHd) { changed(); return true; } // off, or an entry with no HD file switched off: nothing to load
+    const keep = { cls: $('cls').value, state: $('state').value, part: pinned >= 0 ? pinned : null,
+      motion: cur ? cur.value : null, time: act ? act.time : null, paused: act ? act.paused : false,
+      view: { pos: camera.position.clone(), target: controls.target.clone() } };
+    return show(entry.key, keep);
   }
 
   // raycasts test a skinned mesh's bounding sphere and box: while a motion plays, the sphere is refitted to the pose
@@ -892,6 +957,8 @@ export function mountMonsterViewer(container, opts = {}) {
   $('layers').checked = opts.layers !== false;
   const showLayers = () => { for (const m of meshes) if (m.userData.layer) m.visible = $('layers').checked; };
   $('layers').onchange = () => { showLayers(); changed(); };
+  $('hd').checked = opts.hd != null ? !!opts.hd : storedHd();
+  $('hd').onchange = () => setHd($('hd').checked);
   $('motion').onchange = () => setMotion($('motion').value);
   $('play').onclick = playPause;
   $('loop').onchange = () => {
@@ -940,7 +1007,7 @@ export function mountMonsterViewer(container, opts = {}) {
     ro.disconnect();
     controls.dispose();
     if (mixer) mixer.stopAllAction();
-    if (root3) root3.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    if (root3) disposeModel(root3);
     for (const b of boxes) { b.geometry.dispose(); b.material.dispose(); }
     for (const o of ground.children) { o.geometry.dispose(); o.material.dispose(); }
     renderer.dispose();
@@ -951,7 +1018,8 @@ export function mountMonsterViewer(container, opts = {}) {
   if (opts.entries) setEntries(opts.entries);
   const api = {
     root, renderer, scene, camera,
-    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, dispose,
+    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, setHd, dispose,
+    hd() { return { on: $('hd').checked, shown: shownHd ? 'hd' : 'sd' }; },
     entry() { return entry; },
     info(text) { $('info').textContent = text; },
     hoverAt(x, y) {

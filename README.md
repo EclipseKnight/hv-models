@@ -27,7 +27,7 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `thumb/monster/<key>.webp` | a picture of each monster model |
 | `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
 | `monsters.html`, `js/monsters-site.js` | the monster page: the viewer, its address, list with pictures |
-| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, ground, layers, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
+| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, ground, layers, hd, hdBase, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
@@ -133,6 +133,14 @@ moves with the monster), speed 0.25x-2x and a frame scrubber; hover and the caps
 bones driven]]) loads with the model, `motion/<file>.bin` (the game's keyframes, gzip, 96.7 MB in all) only when a
 motion is picked, and each motion becomes a three.js clip in the browser. Built by hvmhfz_re's
 `tools/models/build_motions.py --out DIR` (2 minutes; `manifest/motions.json` lists every entry).
+
+**HD** (hvmhfz_re part 397): the HD box (off by default; remembered in the browser, `hd=1` in the address) shows
+the game's HD model of the entry from a third Pages site, https://eclipseknight.github.io/hv-models-hd/ (repo
+hv-models-hd: `monster/<key>.glb|json`, `manifest.json` with the `keys` it has): about twice the vertices, the
+textures as WebP, and each material's normal map and specular mask. Same skeleton nodes, so the same motion files
+and capsules; switching keeps the motion and its frame, the camera, the part and the boxes. An entry without an HD
+file (Yamatsukami) shows its SD model with a note. On a local server `?hdbase=<folder URL>` points the viewer at
+local HD files (`mountMonsterViewer(..., {hd, hdBase})`); built by `tools/models/build_monsters.py --hd`.
 
 Files: in each glb the vertex's part is `COLOR_0` red x 255 (not a colour: read it back, then turn vertex colours
 off); `monster/<key>.json` holds `groups` (parts: hitzone row, break part, names), `by_class` (class -> `rows`

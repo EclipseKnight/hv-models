@@ -1,10 +1,12 @@
 // The models site's monster page (monsters.html): the viewer (js/monster-viewer.js, the same module the main site's
 // 3D window imports), the address, and the list with pictures.
 //
-// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&part=<n>&motion=<id or idle>
+// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&hd=1&part=<n>&motion=<id or idle>
+//   hd=1 / hd=0: HD on / off (without it: as the box was last left). hdbase=<url of a folder of HD <key>.glb, with
+//   manifest.json one level up>: only on a local server (localhost, 127.0.0.1), for tests.
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=4';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +25,8 @@ let list = [];
 const viewer = mountMonsterViewer(document.querySelector('.mm-viewer'), {
   pickLabel: 'Monster', heat: q0.get('heat'), boxes: q0.get('boxes') === '1', ground: q0.get('ground') !== '0',
   layers: q0.get('layers') !== '0',
+  hd: q0.get('hd') === '1' ? true : q0.get('hd') === '0' ? false : undefined,
+  hdBase: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && q0.get('hdbase') ? new URL(q0.get('hdbase'), location.href).href : undefined,
   dir: q0.get('dir') || undefined,
   status: document.body,
   onChange(q) { // the address, and the name in the panel's head and the tab
