@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hunsterverse models: Monster Hunter Frontier ZZ monsters in 3D with their hitzones</title>
-<meta name="description" content="3D models of every Monster Hunter Frontier ZZ monster: point at a part to see its hitzone and break values.">
+<meta name="description" content="3D models of every Monster Hunter Frontier ZZ monster: point at a part to see its hitzone and break values, and play any of its motions.">
 <meta name="theme-color" content="#150e09">
 <link rel="icon" href="assets/favicon.png?v=1">
 <link rel="stylesheet" href="css/site.css?v=1">
-<link rel="stylesheet" href="css/models.css?v=2">
+<link rel="stylesheet" href="css/models.css?v=3">
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -30,19 +30,34 @@
     <h1>Monsters in 3D</h1>
     <p class="page-sub">Every monster of Monster Hunter Frontier ZZ from the game's own files. Point at a part (or tap it)
       to see its hitzone values: the parts are the game's own hit capsules, the values its hitzone rows for the
-      quest class and monster state you pick.</p>
+      quest class and monster state you pick. Pick any of its motions from the game's motion files to watch it move.</p>
   </div>
 
   <section class="panel mm-viewer" aria-labelledby="mm-title">
     <div class="panel-head"><h2 id="mm-title">Viewer</h2><span class="panel-note" id="mm-what"></span></div>
     <div class="mm-layout">
-      <div class="mm-stage-box">
-        <div id="stage" class="mv-stage"></div>
-        <div id="tip" class="mm-tip" hidden></div>
-        <span class="mm-stage-buttons">
-          <button type="button" class="ghost-btn small dark" id="animate" aria-pressed="false" hidden>Animate</button>
-          <button type="button" class="ghost-btn small dark" id="reset">Reset view</button>
-        </span>
+      <div class="mm-main">
+        <div class="mm-stage-box">
+          <div id="stage" class="mv-stage"></div>
+          <div id="tip" class="mm-tip" hidden></div>
+          <span class="mm-stage-buttons">
+            <button type="button" class="ghost-btn small dark" id="reset">Reset view</button>
+          </span>
+        </div>
+        <div class="mm-motion" role="group" aria-label="Motion">
+          <label class="mv-field mm-motion-pick"><span class="search-label">Motion</span>
+            <select id="motion"><option value="">Still pose</option></select></label>
+          <div class="mm-motion-row">
+            <button type="button" class="ghost-btn small" id="play" aria-pressed="false" disabled>Play</button>
+            <label class="mm-check mm-loop"><input type="checkbox" id="loop" checked> Loop</label>
+            <label class="mm-check mm-loop" title="The camera moves with the monster when a motion carries it away"><input type="checkbox" id="follow" checked> Follow</label>
+            <label class="mm-speed"><span class="search-label">Speed</span>
+              <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
+            <input type="range" id="scrub" class="mm-scrub" min="0" max="0" step="1" value="0" aria-label="Frame" disabled>
+            <span class="mm-frame" id="frame" aria-live="off">–</span>
+          </div>
+          <p class="mm-hint" id="motion-note"></p>
+        </div>
       </div>
       <div class="mm-side">
         <h3 class="mm-name" id="m-name">Loading…</h3>
@@ -84,6 +99,6 @@
       game assets © CAPCOM CO., LTD., shown for the Hunsterverse community; three.js is MIT-licensed.</p>
   </div>
 </footer>
-<script type="module" src="js/monsters-site.js?v=1"></script>
+<script type="module" src="js/monsters-site.js?v=2"></script>
 </body>
 </html>

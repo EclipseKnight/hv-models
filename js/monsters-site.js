@@ -1,11 +1,15 @@
 // The models site's monster page (monsters.html): a monster's glb, its hit parts and hitzone values.
 //
-// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&part=<n>
-//   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos).
+// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&part=<n>&motion=<id or idle>
+//   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
+//   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
 // Files (hvmhfz_re tools/models/build_monsters.py): monster/<key>.glb carries each vertex's hit part in COLOR_0
 // red x 255 (not a real colour: read back, then vertex colours off); monster/<key>.json lists the parts (the game's
 // hurtbox capsules grouped by hitzone row and break part), the hitzone rows per quest class and state, the break
 // values and the capsules. Hover (mouse) or tap (touch) a part or a list row to light it up and read its values.
+// Motions (hvmhfz_re tools/models/build_motions.py, part 392): motion/<key>.json lists an entry's motions and names
+// the motion/<file>.bin with the game's keyframes (gzip); the .bin is fetched only when a motion is picked and each
+// motion becomes a three.js clip (sampled at 30 fps, as the game) only then. The idle loop in the glb plays without it.
 import * as THREE from '../viewer/vendor/three/three.module.min.js';
 import { OrbitControls } from '../viewer/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from '../viewer/vendor/three/addons/loaders/GLTFLoader.js';
@@ -17,6 +21,9 @@ const WEAK = { cut: 45, impact: 45, shot: 45, fire: 20, water: 20, ice: 20, thun
 const TOP = { cut: 70, impact: 70, shot: 70, fire: 35, water: 35, ice: 35, thunder: 35, dragon: 35, stun: 100 };
 const CLASSES = { 0: 'Low Rank', 1: 'High Rank', 3: 'HR100+ and Hardcore', 7: 'G Rank', 9: 'Zenith' };
 const MAIN = 'https://frontier.hunsterverse.net/';
+const MOTIONS = 'https://eclipseknight.github.io/hv-models-motions/motion/'; // the motion files live on their own Pages site (hv-models-motions, hvmhfz_re part 392): GitHub Pages sends CORS headers
+const FPS = 30, ROT = 2 * Math.PI / 65536, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py)
+const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -50,10 +57,22 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 // ---- state -------------------------------------------------------------------------------------------------
-let list = [], entry = null, info = null, root = null, meshes = [], boxes = [], mixer = null, action = null, home = null;
-let hover = -1, pinned = -1, showing = 0, animOn = false, mouse = null, frameNo = 0, frozen = false;
+let list = [], entry = null, info = null, root = null, meshes = [], boxes = [], mixer = null, home = null;
+let hover = -1, pinned = -1, showing = 0, mouse = null, frameNo = 0, scrubbing = false;
+let glbIdle = null, motionList = null, act = null, cur = null, motionTok = 0, rest = [], followAt = null;
+// cur: the motion playing ({value: 'idle' or the id as a string, frames}) or null for the still pose
 const bindWorld = new Map(); // node id -> [bone, its model-space matrix in the still pose]
-const q0 = new URLSearchParams(location.search);
+const banks = new Map(); // motion file -> Promise of its motions (Map id -> motion)
+function linkParams() { // ?m=…&motion=…, and the same in the hash (#em011&motion=12) for links from other pages
+  const q = new URLSearchParams(location.search);
+  if (location.hash.length > 1) {
+    for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
+      if (v === '' && /^em\d{3}/.test(k)) q.set('m', k); else q.set(k, v);
+    }
+  }
+  return q;
+}
+const q0 = linkParams();
 
 // a per-vertex tint (rgb + amount) mixed over the lit colour
 function addTint(mat) {
@@ -160,17 +179,251 @@ function drawBoxes() {
 
 function centre() { root.updateMatrixWorld(true); return new THREE.Box3().setFromObject(root, true).getCenter(new THREE.Vector3()); }
 
-// Animate: the idle loop from the game's motion bank; off = back to the still (bind) pose
-function setAnimate(on) {
-  if (!mixer || on === animOn) return;
-  const before = centre();
-  animOn = on;
-  $('animate').setAttribute('aria-pressed', String(on));
-  if (on) { action.reset().play(); mixer.update(0); } else { action.stop(); frozen = false; }
-  const d = centre().sub(before); // keep the monster where it was on the screen (the loop stands it up)
+// ---- motions ------------------------------------------------------------------------------------------------
+async function gunzip(buf) {
+  const u = new Uint8Array(buf, 0, 2);
+  if (u[0] !== 0x1f || u[1] !== 0x8b) return buf; // already plain (a server that unpacked it)
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+// motion.encode's file: a directory, then one block per motion, decoded only when that motion is picked.
+// parseBank -> {get(id): {id, frames, flags, tracks: [{node, ch (bit index 0-8), lin, v, f, ti, to}]}} (values in the
+// game's int units; scale tracks from float keys are stored in 1/256 and divided back here)
+function parseBank(buf) {
+  const d = new DataView(buf), u8 = new Uint8Array(buf);
+  if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'HVMT' || d.getUint16(4, true) !== 1) throw new Error('not a motion file');
+  const nm = d.getUint16(6, true), start = d.getUint32(8, true), dir = new Map(), done = new Map();
+  for (let i = 0, p = 16; i < nm; i++, p += 16) {
+    dir.set(d.getUint16(p, true), [d.getUint16(p + 2, true), d.getUint16(p + 4, true), d.getUint16(p + 6, true), d.getUint32(p + 8, true)]);
+  }
+  function motion(id) {
+    const [frames, flags, nt, off] = dir.get(id);
+    let p = start + off;
+    const nodes = u8.subarray(p, p + nt), codes = u8.subarray(p + nt, p + 2 * nt);
+    p += 2 * nt;
+    const varints = (n) => { // signed zigzag LEB128
+      const a = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let x = 0, mul = 1, c;
+        do { c = u8[p++]; x += (c & 0x7f) * mul; mul *= 128; } while (c >= 0x80);
+        a[i] = x % 2 ? -(x + 1) / 2 : x / 2;
+      }
+      return a;
+    };
+    const counts = varints(nt), nk = counts.reduce((s, x) => s + x, 0);
+    const vals = varints(nk), fr = varints(nk), tin = varints(nk), tdiff = varints(nk);
+    const tracks = [];
+    for (let t = 0, k = 0; t < nt; t++) {
+      const n = counts[t], div = codes[t] & FINE ? 16 : 1;
+      const v = new Float32Array(n), f = new Float32Array(n), ti = new Float32Array(n), to = new Float32Array(n);
+      let pv = 0, pf = 0;
+      for (let i = 0; i < n; i++, k++) {
+        pv += vals[k]; pf += fr[k];
+        v[i] = pv / div; f[i] = pf; ti[i] = tin[k] / div; to[i] = (tin[k] + tdiff[k]) / div;
+      }
+      tracks.push({ node: nodes[t], ch: codes[t] & 15, lin: !!(codes[t] & LINEAR), v, f, ti, to });
+    }
+    return { id, frames, flags, tracks };
+  }
+  return { get(id) { if (!dir.has(id)) return undefined; if (!done.has(id)) done.set(id, motion(id)); return done.get(id); } };
+}
+
+function bank(file) {
+  if (!banks.has(file)) {
+    banks.set(file, fetch(MOTIONS + file + '.bin').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(gunzip).then(parseBank).catch((e) => { banks.delete(file); throw e; }));
+  }
+  return banks.get(file);
+}
+
+// a track's value at frame x: cubic Hermite with tangents per frame (straight lines for linear tracks)
+function keyAt(tr, x) {
+  const { v, f } = tr, n = v.length;
+  if (x <= f[0]) return v[0];
+  for (let i = 0; i < n - 1; i++) {
+    if (f[i] <= x && x <= f[i + 1]) {
+      const h = f[i + 1] - f[i];
+      if (h <= 0) return v[i + 1];
+      const t = (x - f[i]) / h;
+      if (tr.lin) return v[i] + (v[i + 1] - v[i]) * t;
+      const m0 = tr.to[i] * h, m1 = tr.ti[i + 1] * h, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * v[i] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * v[i + 1] + (t3 - t2) * m1;
+    }
+  }
+  return v[n - 1];
+}
+
+const AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+// one motion -> a three.js clip on this model's bones: translation = still-pose offset + the channel, rotation =
+// Euler X, Y, Z (q = qz qy qx) replacing the still rotation, scale = value / 16; a loop ends on its first frame
+function makeClip(m) {
+  const count = Math.max(2, m.frames + 1), times = new Float32Array(count);
+  for (let i = 0; i < count; i++) times[i] = i / FPS;
+  const byNode = new Map();
+  for (const tr of m.tracks) { if (!byNode.has(tr.node)) byNode.set(tr.node, []); byNode.get(tr.node)[tr.ch] = tr; }
+  const tracks = [], q = new THREE.Quaternion(), qa = new THREE.Quaternion(), prev = new THREE.Quaternion();
+  const loop = (m.flags & F_LOOP) && count > 2;
+  for (const [node, ch] of byNode) {
+    const bone = bindWorld.get(node), r = bone && rest.find((x) => x[0] === bone[0]);
+    if (!r) continue;
+    const at = (c, i) => (ch[c] ? keyAt(ch[c], i) : null);
+    if (ch[6] || ch[7] || ch[8]) {
+      const a = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] = r[1].getComponent(k) + (at(6 + k, i) ?? 0) * POS * SCALE;
+      if (loop) a.copyWithin((count - 1) * 3, 0, 3);
+      tracks.push(new THREE.VectorKeyframeTrack(bone[0].uuid + '.position', times, a));
+    }
+    if (ch[3] || ch[4] || ch[5]) {
+      const a = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        q.identity();
+        for (let k = 0; k < 3; k++) { const e = (at(3 + k, i) ?? 0) * ROT; if (e) q.premultiply(qa.setFromAxisAngle(AX[k], e)); }
+        if (i && q.dot(prev) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+        prev.copy(q);
+        q.toArray(a, i * 4);
+      }
+      if (loop) a.copyWithin((count - 1) * 4, 0, 4);
+      tracks.push(new THREE.QuaternionKeyframeTrack(bone[0].uuid + '.quaternion', times, a));
+    }
+    if (ch[0] || ch[1] || ch[2]) {
+      const a = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) { const x = at(k, i); a[i * 3 + k] = x == null ? 1 : x / 16; }
+      if (loop) a.copyWithin((count - 1) * 3, 0, 3);
+      tracks.push(new THREE.VectorKeyframeTrack(bone[0].uuid + '.scale', times, a));
+    }
+  }
+  return new THREE.AnimationClip('motion ' + m.id, times[count - 1], tracks);
+}
+
+const secs = (frames) => (frames / FPS).toFixed(frames < 300 ? 1 : 0) + ' s';
+function motionLabel(row, idle) { // row: [id, frames, flags, bones driven]
+  const [id, frames, flags, nodes] = row, bits = [secs(frames)];
+  if (flags & F_LOOP) bits.push('loop');
+  if (flags & F_PARTIAL) bits.push('partial, ' + nodes + ' bones');
+  if (id === idle) bits.push('idle');
+  return 'Motion ' + id + ' (' + bits.join(', ') + ')';
+}
+
+function motionsUi() {
+  const sel = $('motion'), idle = motionList ? motionList.idle : (info.idle ? info.idle.motion : null);
+  const rowOf = (id) => motionList && motionList.motions.find((r) => r[0] === id);
+  let h = '<option value="">Still pose</option>';
+  if (glbIdle || (motionList && motionList.idle != null)) {
+    const r = rowOf(idle), frames = r ? r[1] : info.idle.frames;
+    h += `<option value="idle">Idle loop: motion ${idle} (${secs(frames)})</option>`;
+  }
+  if (motionList) h += '<optgroup label="All motions (' + motionList.motions.length + ')">' +
+    motionList.motions.map((r) => `<option value="${r[0]}">${motionLabel(r, idle)}</option>`).join('') + '</optgroup>';
+  sel.innerHTML = h;
+  sel.value = cur ? cur.value : '';
+  const n = motionList ? motionList.motions.length : 0;
+  $('motion-note').textContent = motionList ? n + ' motions from the game\'s files, numbered as in the game (their names are ' +
+    'not known). A loop ends where it starts; a partial motion moves only some bones (the rest keep the still pose).' +
+    ((motionList.not_shown.static || []).length ? ' Not shown: ' + motionList.not_shown.static.length + ' stored poses not decoded.' : '')
+    : (glbIdle ? 'Only the idle loop: the list of motions could not be loaded.' : 'No motions for this model.');
+}
+
+function motionUiState() {
+  const on = !!act;
+  $('play').disabled = !(glbIdle || motionList);
+  const playing = on && !act.paused;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+  $('play').setAttribute('aria-pressed', String(playing));
+  $('scrub').disabled = !on;
+  $('scrub').max = on ? String(cur.frames) : '0';
+  if (!on) { $('scrub').value = '0'; $('frame').textContent = '–'; }
+}
+
+// Follow: the camera moves with the root bone (node 2: the motions carry the body on it) while a motion plays
+function moveView(d) {
   camera.position.add(d); controls.target.add(d); controls.update();
   if (home) { home.pos.add(d); home.target.add(d); }
 }
+function follow() {
+  const r = bindWorld.get(2);
+  if (!act || !r) { followAt = null; return; }
+  root.updateMatrixWorld(true);
+  const p = r[0].getWorldPosition(new THREE.Vector3());
+  if (followAt && $('follow').checked) moveView(p.clone().sub(followAt));
+  followAt = p;
+}
+
+function frameUi() { // the scrubber and the frame number follow the playing motion
+  if (!act || scrubbing) return;
+  const f = Math.min(cur.frames, Math.round(act.time * FPS));
+  if (+$('scrub').value !== f) $('scrub').value = String(f);
+  const txt = 'frame ' + f + ' / ' + cur.frames;
+  if ($('frame').textContent !== txt) $('frame').textContent = txt;
+}
+
+function resetPose() { for (const [b, p, q, s] of rest) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); } }
+
+// play a clip from its start; the camera follows the jump (the motions stand the monster up from the stored pose)
+function startClip(clip, c) {
+  const before = centre();
+  mixer.stopAllAction();
+  resetPose();
+  cur = c;
+  act = mixer.clipAction(clip);
+  act.setLoop($('loop').checked ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  act.clampWhenFinished = true;
+  act.reset().play();
+  mixer.update(0);
+  moveView(centre().sub(before));
+  followAt = null; follow();
+  $('motion').value = c.value;
+  motionUiState();
+}
+
+function stopMotion() {
+  ++motionTok;
+  if (!act) return;
+  const before = centre();
+  mixer.stopAllAction();
+  resetPose();
+  act = null; cur = null; followAt = null;
+  moveView(centre().sub(before));
+  $('motion').value = '';
+  motionUiState();
+}
+
+// value: '' (still pose), 'idle' or a motion id. Resolves true when it plays.
+async function setMotion(value) {
+  value = value == null ? '' : String(value);
+  if (!value) { stopMotion(); address(); return true; }
+  const tok = ++motionTok, key = entry.key;
+  let clip, c;
+  if (value === 'idle' && glbIdle) { clip = glbIdle; c = { value, frames: info.idle.frames }; }
+  else {
+    if (!motionList) return false;
+    const id = value === 'idle' ? motionList.idle : +value;
+    const row = motionList.motions.find((r) => r[0] === id);
+    if (!row) return false;
+    document.body.dataset.motion = 'loading';
+    $('frame').textContent = 'loading…';
+    let m;
+    try { m = (await bank(motionList.file)).get(id); } catch (e) {
+      if (tok === motionTok) { $('frame').textContent = 'could not load'; $('motion-note').textContent = 'The motion file could not be loaded (' + e.message + ').'; document.body.dataset.motion = 'error'; }
+      return false;
+    }
+    if (tok !== motionTok || !entry || entry.key !== key || !m) return false;
+    clip = makeClip(m); c = { value, frames: m.frames };
+  }
+  startClip(clip, c);
+  document.body.dataset.motion = 'ok';
+  address();
+  return true;
+}
+
+function playPause() {
+  if (!act) { setMotion(glbIdle || (motionList && motionList.idle != null) ? 'idle' : (motionList && motionList.motions[0] ? motionList.motions[0][0] : '')); return; }
+  if (act.paused && act.loop === THREE.LoopOnce && act.time >= act.getClip().duration - 1e-6) act.reset().play();
+  else act.paused = !act.paused;
+  motionUiState();
+}
+
+// old name, kept for scripts: on = the idle loop, off = the still pose
+function setAnimate(on) { return on ? setMotion('idle') : setMotion(''); }
 
 function fit() {
   root.updateMatrixWorld(true);
@@ -193,6 +446,7 @@ function address() {
   if ($('heat').value) q.set('heat', $('heat').value);
   if ($('boxes').checked) q.set('boxes', '1');
   if (pinned >= 0) q.set('part', pinned);
+  if (cur) q.set('motion', cur.value);
   history.replaceState(null, '', '?' + q);
 }
 
@@ -214,18 +468,22 @@ async function show(key, keep) {
   $('mon').value = e.key;
   $('info').textContent = 'Loading ' + title(e) + '…';
   document.body.dataset.ready = '';
-  let doc, gltf;
+  let doc, gltf, list_;
   try {
-    [doc, gltf] = await Promise.all([
+    [doc, gltf, list_] = await Promise.all([
       fetch('monster/' + e.key + '.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('monster/' + e.key + '.glb')]);
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('monster/' + e.key + '.glb'),
+      fetch(MOTIONS + e.key + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
   } catch (err) {
     if (token === showing) { $('info').textContent = title(e) + ': the model could not be loaded (' + err.message + ').'; document.body.dataset.ready = 'none'; }
     return false;
   }
   if (token !== showing) return false;
   if (root) { scene.remove(root); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
-  entry = e; info = doc; root = gltf.scene; meshes = []; boxes = []; hover = -1; pinned = -1; animOn = false;
+  if (mixer) mixer.stopAllAction();
+  ++motionTok;
+  entry = e; info = doc; root = gltf.scene; meshes = []; boxes = []; hover = -1; pinned = -1; act = null; cur = null;
+  motionList = list_ && list_.file ? list_ : null;
   root.traverse((o) => {
     if (!o.isMesh) return;
     const col = o.geometry.getAttribute('color');
@@ -247,11 +505,11 @@ async function show(key, keep) {
   root.updateMatrixWorld(true);
   bindWorld.clear();
   root.traverse((o) => { const m = /bone(\d+)$/.exec(o.name); if (o.isBone && m) bindWorld.set(+m[1], [o, o.matrixWorld.clone()]); });
-  const clip = gltf.animations && gltf.animations[0];
-  mixer = clip ? new THREE.AnimationMixer(root) : null;
-  action = clip ? mixer.clipAction(clip) : null;
-  $('animate').hidden = !clip;
-  $('animate').setAttribute('aria-pressed', 'false');
+  rest = [...bindWorld.values()].map(([b]) => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+  glbIdle = (gltf.animations && gltf.animations[0]) || null;
+  mixer = new THREE.AnimationMixer(root);
+  mixer.timeScale = +$('speed').value;
+  mixer.addEventListener('finished', () => motionUiState());
   fit();
   const ks = Object.keys(info.by_class).sort((a, b) => a - b);
   $('cls').innerHTML = ks.map((k) => `<option value="${k}">${CLASSES[k] || info.by_class[k].name}</option>`).join('') ||
@@ -266,18 +524,29 @@ async function show(key, keep) {
   $('m-sub').innerHTML = esc('Monster ' + e.id + (e.official ? ' · official name: ' + e.official : '') + ' · ' + e.file) +
     (e.page ? ` · <a href="${MAIN}monster.html?m=${encodeURIComponent(e.page)}">drops and data</a>` : '');
   $('m-note').textContent = (info.groups.length ? 'Parts: the game\'s hit capsules (' + (info.list || '') + '), grouped by hitzone row and break part; part names are community labels where known. ' : '') +
-    (e.note ? e.note + ' ' : '') + (info.idle ? 'Still pose: the model as stored; Animate plays its standing loop ' +
-      '(motion ' + info.idle.motion + ' of its motion bank, chosen by rule as the idle; the capsules follow their bones).'
-      : 'Still pose: the model as stored (no idle loop found in its motion bank).');
+    (e.note ? e.note + ' ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
+    'follow their bones while one plays' + (glbIdle || (motionList && motionList.idle != null) ? '; the idle loop is the ' +
+      'standing loop picked by rule (the game\'s own idle id was not traced).' : '.');
   $('mm-what').textContent = title(e);
   document.title = title(e) + ' in 3D · Hunsterverse models';
   $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom. ' + (info.groups.length ?
     info.groups.filter((g) => g.vertices).length + ' hit parts.' : 'No hit parts for this model.');
+  motionsUi();
+  motionUiState();
+  document.body.dataset.motion = '';
   drawBoxes();
   paint();
   address();
+  if (keep && keep.motion) await setMotion(keep.motion); // a link to a motion: ready once it plays
+  if (token !== showing) return false;
   document.body.dataset.ready = 'ok';
   return true;
+}
+
+// raycasts test a skinned mesh's bounding sphere and box: while a motion plays, the sphere is refitted to the pose
+// and the box dropped (three.js keeps the still pose's box from the first fit, which would cut rays off)
+function posedBounds() {
+  if (act) for (const o of meshes) if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingBox = null; }
 }
 
 // ---- pointer: hover with a mouse, tap on touch -------------------------------------------------------------
@@ -292,7 +561,7 @@ function pick(x, y) {
 }
 const tip = $('tip');
 function hoverAt(m) {
-  if (animOn) for (const o of meshes) if (o.isSkinnedMesh) o.computeBoundingSphere(); // the moving pose
+  posedBounds(); // the moving pose
   const g = pick(m.x, m.y);
   if (g >= 0) {
     tip.hidden = false;
@@ -312,7 +581,7 @@ let down = null;
 renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
 renderer.domElement.addEventListener('pointerup', (ev) => {
   if (!info || !down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 6) return;
-  if (animOn) for (const o of meshes) if (o.isSkinnedMesh) o.computeBoundingSphere();
+  posedBounds();
   const g = pick(ev.clientX, ev.clientY);
   pinned = g === pinned ? -1 : g;
   if (ev.pointerType === 'touch') tip.hidden = true;
@@ -327,14 +596,37 @@ $('state').onchange = () => { address(); paint(); };
 $('heat').onchange = () => { address(); paint(); };
 $('boxes').onchange = () => { address(); drawBoxes(); };
 $('reset').onclick = () => { if (home) { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); } };
-$('animate').onclick = () => setAnimate(!animOn);
+$('motion').onchange = () => setMotion($('motion').value);
+$('play').onclick = playPause;
+$('loop').onchange = () => {
+  if (!act) return;
+  const t = act.time;
+  act.setLoop($('loop').checked ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  if ($('loop').checked && act.paused && t >= act.getClip().duration - 1e-6) { act.reset().play(); }
+  motionUiState();
+};
+$('speed').onchange = () => { if (mixer) mixer.timeScale = +$('speed').value; };
+$('scrub').addEventListener('input', () => {
+  if (!act) return;
+  scrubbing = true;
+  act.paused = true;
+  act.time = Math.min(+$('scrub').value / FPS, act.getClip().duration);
+  mixer.update(0);
+  follow();
+  $('frame').textContent = 'frame ' + $('scrub').value + ' / ' + cur.frames;
+  motionUiState();
+  if (mouse) hoverAt(mouse);
+});
+$('scrub').addEventListener('change', () => { scrubbing = false; });
 
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  if (animOn && !frozen) {
+  if (act && !act.paused) {
     mixer.update(dt);
+    follow();
     if (mouse && ++frameNo % 3 === 0) hoverAt(mouse); // the part under a still mouse changes as it moves
   }
+  frameUi();
   controls.update();
   renderer.render(scene, camera);
 });
@@ -378,8 +670,13 @@ window.ready = fetch('manifest/monsters.json').then((r) => r.json()).then(async 
   $('boxes').checked = q0.get('boxes') === '1';
   renderBrowse();
   resize();
-  return show(q0.get('m') || 'em011', { cls: q0.get('class'), state: q0.get('state'), part: q0.get('part') });
+  return show(q0.get('m') || 'em011', { cls: q0.get('class'), state: q0.get('state'), part: q0.get('part'), motion: q0.get('motion') });
 }).catch((e) => { $('info').textContent = 'The monster list could not be loaded (' + e.message + ').'; return false; });
+
+window.addEventListener('hashchange', () => { // a link to another monster or motion on this page
+  const q = linkParams();
+  if (q.get('m') && list.length) show(q.get('m'), { motion: q.get('motion') });
+});
 
 // for the screenshot and picture scripts
 window.monsterPage = {
@@ -391,6 +688,8 @@ window.monsterPage = {
   partPoint(g) { // a stage pixel where part g is the visible surface (centre-most), or null
     const rect = renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector3(), pts = [];
+    camera.updateMatrixWorld(); root.updateMatrixWorld(true); // the camera may have followed the motion since the last frame
+    posedBounds(); // the moving pose
     for (const m of meshes) {
       const hg = m.geometry.getAttribute('_hitgroup');
       if (!hg) continue;
@@ -412,7 +711,17 @@ window.monsterPage = {
     return null;
   },
   setAnimate,
-  stepAnimation(t) { if (mixer) { setAnimate(true); frozen = true; mixer.setTime(t); root.updateMatrixWorld(true); } }, // a still frame
+  setMotion,
+  motions() { return motionList ? motionList.motions.map((r) => r.slice()) : []; },
+  current() { return cur ? { value: cur.value, frames: cur.frames, time: act.time, paused: act.paused } : null; },
+  // a still frame of the playing motion (the idle loop when none plays and the glb has it)
+  stepAnimation(t) {
+    if (!act && glbIdle) startClip(glbIdle, { value: 'idle', frames: info.idle.frames });
+    if (!act) return;
+    act.paused = true; act.time = Math.min(t, act.getClip().duration); mixer.update(0); follow(); root.updateMatrixWorld(true);
+    motionUiState(); frameUi();
+  },
+  bones() { root.updateMatrixWorld(true); return [...bindWorld].map(([n, [b]]) => [n, ...b.getWorldPosition(new THREE.Vector3()).toArray()]); }, // m
   bounds() { return new THREE.Box3().setFromObject(root, true).getSize(new THREE.Vector3()).length(); }, // m, diagonal
   view(dir) { const d = new THREE.Vector3(...dir).normalize(); const r = camera.position.distanceTo(controls.target); camera.position.copy(controls.target).addScaledVector(d, r); controls.update(); },
 };

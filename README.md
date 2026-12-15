@@ -25,7 +25,8 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `monster/<key>.glb`, `monster/<key>.json` | one monster model with its hit parts (see "Monsters"); key `em011` = monster id 11, `em011_e` = its Zenith form |
 | `manifest/monsters.json` | the monster list: key, id, form, names, hit parts, idle loop, notes; and the client files not shown |
 | `thumb/monster/<key>.webp` | a picture of each monster model |
-| `monsters.html`, `js/monsters-site.js` | the monster page: viewer with hit parts, hitzone values, heat map, idle loop, list with pictures |
+| `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
+| `monsters.html`, `js/monsters-site.js` | the monster page: viewer with hit parts, hitzone values, heat map, motions, list with pictures |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
@@ -112,15 +113,25 @@ capsules. The parts are the game's own: the hurtbox list the game uses for the m
 row, break part), each vertex in the part of the capsule that holds it; names are community labels where known,
 else "part N". 193 of the 195 have hit parts; Nigurma (18) has no active capsule and Costumed Uruki (173) builds
 its list at run time, so those two are models only. 159 carry the game's standing loop as the glTF animation
-`idle` ("Animate"; the rest have none the rule accepts); the still pose is the model as stored. Cut pieces
-(tail tips) that the files keep apart are put back on the tail.
+`idle`; the still pose is the model as stored. Cut pieces (tail tips) that the files keep apart are put back on
+the tail.
+
+**Motions** (hvmhfz_re part 392): the Motion bar under the viewer lists every motion of the monster from the game's
+own motion files (13,474 for 194 of the 195 entries; numbered as in the game, their names are not known): the
+still pose first, then the idle loop, then "Motion N (length, loop, partial)"; Play/Pause, Loop, Follow (the camera
+moves with the monster), speed 0.25x-2x and a frame scrubber; hover and the capsules follow the moving pose.
+`motion/<key>.json` (the list: `file`, `idle`, `motions` [[id, frames, flags 1 loop 2 partial 4 idle 8 float keys,
+bones driven]]) loads with the model, `motion/<file>.bin` (the game's keyframes, gzip, 96.7 MB in all) only when a
+motion is picked, and each motion becomes a three.js clip in the browser. Built by hvmhfz_re's
+`tools/models/build_motions.py --out DIR` (2 minutes; `manifest/motions.json` lists every entry).
 
 Files: in each glb the vertex's part is `COLOR_0` red x 255 (not a colour: read it back, then turn vertex colours
 off); `monster/<key>.json` holds `groups` (parts: hitzone row, break part, names), `by_class` (class -> `rows`
 [state][hitzone row] = 9 values, `breaks`), `boxes` (capsules in metres, bind pose, with their bone), `idle`.
 Built by hvmhfz_re's `tools/models/build_monsters.py --out DIR` (incremental, `.monster-state.json` git-ignored;
 about 11 minutes for all with 2 workers), pictures by `render_thumbs.py --only monster`. Address:
-`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2`. The other client files (`_b`, `_c`, `_d` looks,
+`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2&motion=12` (`motion=idle` for the idle loop);
+links from other pages can put it in the hash: `monsters.html#em011&motion=12`. The other client files (`_b`, `_c`, `_d` looks,
 Raviente stage copies, 108 files, about 65 MB more) and the HD packs are not shown (`not_shown` in the manifest).
 
 ## CORS
@@ -129,7 +140,10 @@ GitHub Pages answers every request with `Access-Control-Allow-Origin: *` (checke
 own Pages responses, 14 Dec 2026; GitHub's documentation does not mention the header), so the main site can fetch
 the manifests and glb files from this site. GitHub Pages limits: published site at most 1 GB, soft 100 GB/month
 bandwidth, deployments time out after 10 minutes
-([docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)).
+([docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)). With the monster
+motions (15 Dec 2026) the site is about 966 MB, so little more fits: the motion files can move to a site of their
+own (copy `motion/` and `manifest/motions.json`, point `MOTIONS` in `js/monsters-site.js` at its address; Pages'
+CORS header makes that work).
 
 ## Addresses (deep links)
 
