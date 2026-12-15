@@ -79,3 +79,27 @@
   .mm-compact .mm-stage-box{height:46vh;min-height:220px}
   .mm-compact .mm-parts{max-height:none}
 }
+
+/* full screen (the button beside Reset view): the whole viewer fills the screen, the 3D view as large as it can be,
+   the controls kept beside it (under it on a narrow screen); the same rules for the Fullscreen API and for the fixed
+   layer used where there is none (iPhone Safari) */
+.mm-full-btn .mm-full-off{display:none}
+.mmv.mm-full .mm-full-btn .mm-full-on{display:none}
+.mmv.mm-full .mm-full-btn .mm-full-off{display:inline}
+.mmv.mm-full{position:fixed;inset:0;z-index:2147483000;margin:0;padding:12px;box-sizing:border-box;width:100%;height:100%;
+  display:flex;flex-direction:column;overflow:hidden;background:var(--parchment,#f1e5c8);color:var(--ink,#2a1d12)}
+.mmv.mm-full .mm-layout{flex:1 1 auto;min-height:0;align-items:stretch}
+.mmv.mm-full .mm-main{display:flex;flex-direction:column;min-height:0}
+.mmv.mm-full .mm-stage-box{flex:1 1 auto;height:auto;min-height:200px}
+.mmv.mm-full .mm-side{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.mmv.mm-full .mm-parts{max-height:none}
+.mmv.mm-full .mm-name{display:block}
+.mmv.mm-full .mv-info{flex:none;margin-top:8px;font-size:.82rem}
+.mm-compact.mm-full .mm-layout{grid-template-columns:minmax(0,1fr) 330px}
+html.mm-full-page,html.mm-full-page body{overflow:hidden}
+@media (max-width:860px){
+  .mmv.mm-full{overflow-y:auto;padding:8px}
+  .mmv.mm-full .mm-layout,.mm-compact.mm-full .mm-layout{flex:none;grid-template-columns:1fr}
+  .mmv.mm-full .mm-stage-box,.mm-compact.mm-full .mm-stage-box{flex:none;height:68vh;height:68dvh}
+  .mmv.mm-full .mm-side{overflow:visible}
+}

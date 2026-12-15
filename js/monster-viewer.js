@@ -231,6 +231,7 @@ function markup(P, o) {
         <button type="button" class="ghost-btn small dark mm-zoom" id="${P}zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
         <button type="button" class="ghost-btn small dark mm-zoom" id="${P}zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" class="ghost-btn small dark mm-reset" id="${P}reset">Reset view</button>
+        <button type="button" class="ghost-btn small dark mm-zoom mm-full-btn" id="${P}full" aria-pressed="false" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="mm-full-on" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="mm-full-off" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
       </span>
     </div>
     <div class="mm-motion" role="group" aria-label="Motion">
@@ -267,7 +268,7 @@ function markup(P, o) {
 </div>
 <p id="${P}info" class="note-text mv-info" role="status">Loading…</p>`;
 }
-const IDS = ['stage', 'tip', 'reset', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
+const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
   'mon', 'cls', 'state', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
 
 /**
@@ -851,6 +852,38 @@ export function mountMonsterViewer(container, opts = {}) {
   $('heat').onchange = () => { changed(); paint(); };
   $('boxes').onchange = () => { changed(); drawBoxes(); };
   $('reset').onclick = resetView;
+  // Full screen: the whole viewer (the 3D view and every control beside and under it) fills the screen. The real
+  // Fullscreen API where there is one; elsewhere (iPhone Safari has none for page elements) the same layout as a
+  // fixed layer over the page, with the page's own scrolling held while it is up. Esc or the button leaves it.
+  let fakeFull = false;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  function fullUi() {
+    const on = root.classList.contains('mm-full');
+    $('full').setAttribute('aria-pressed', String(on));
+    $('full').setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+    $('full').title = on ? 'Leave full screen (Esc)' : 'Full screen';
+  }
+  function setFull(on) {
+    if (on === root.classList.contains('mm-full')) return;
+    if (on) {
+      root.classList.add('mm-full');
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(root)).catch(() => { fakeFull = true; document.documentElement.classList.add('mm-full-page'); });
+      } else { fakeFull = true; document.documentElement.classList.add('mm-full-page'); }
+    } else {
+      root.classList.remove('mm-full');
+      if (fakeFull) { fakeFull = false; document.documentElement.classList.remove('mm-full-page'); }
+      else if (fsEl() === root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    }
+    fullUi();
+  }
+  const onFsChange = () => { if (!fakeFull && fsEl() !== root && root.classList.contains('mm-full')) setFull(false); };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  const onFakeEsc = (ev) => { if (fakeFull && ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); setFull(false); } };
+  document.addEventListener('keydown', onFakeEsc, true);
+  $('full').onclick = () => setFull(!root.classList.contains('mm-full'));
   $('zoom-in').onclick = () => zoom(0.8);
   $('zoom-out').onclick = () => zoom(1.25);
   $('ground').checked = opts.ground !== false;
@@ -900,6 +933,10 @@ export function mountMonsterViewer(container, opts = {}) {
     if (gone) return;
     gone = true; showing++; motionTok++;
     renderer.setAnimationLoop(null);
+    setFull(false);
+    document.removeEventListener('fullscreenchange', onFsChange);
+    document.removeEventListener('webkitfullscreenchange', onFsChange);
+    document.removeEventListener('keydown', onFakeEsc, true);
     ro.disconnect();
     controls.dispose();
     if (mixer) mixer.stopAllAction();
@@ -914,7 +951,7 @@ export function mountMonsterViewer(container, opts = {}) {
   if (opts.entries) setEntries(opts.entries);
   const api = {
     root, renderer, scene, camera,
-    show, setEntries, setMotion, setAnimate, params, resetView, zoom, dispose,
+    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, dispose,
     entry() { return entry; },
     info(text) { $('info').textContent = text; },
     hoverAt(x, y) {
