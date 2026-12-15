@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#150e09">
 <link rel="icon" href="assets/favicon.png?v=1">
 <link rel="stylesheet" href="css/site.css?v=1">
-<link rel="stylesheet" href="css/models.css?v=3">
+<link rel="stylesheet" href="css/models.css?v=4">
+<link rel="stylesheet" href="css/monster-viewer.css?v=1" data-mm-css>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -35,46 +36,6 @@
 
   <section class="panel mm-viewer" aria-labelledby="mm-title">
     <div class="panel-head"><h2 id="mm-title">Viewer</h2><span class="panel-note" id="mm-what"></span></div>
-    <div class="mm-layout">
-      <div class="mm-main">
-        <div class="mm-stage-box">
-          <div id="stage" class="mv-stage"></div>
-          <div id="tip" class="mm-tip" hidden></div>
-          <span class="mm-stage-buttons">
-            <button type="button" class="ghost-btn small dark" id="reset">Reset view</button>
-          </span>
-        </div>
-        <div class="mm-motion" role="group" aria-label="Motion">
-          <label class="mv-field mm-motion-pick"><span class="search-label">Motion</span>
-            <select id="motion"><option value="">Still pose</option></select></label>
-          <div class="mm-motion-row">
-            <button type="button" class="ghost-btn small" id="play" aria-pressed="false" disabled>Play</button>
-            <label class="mm-check mm-loop"><input type="checkbox" id="loop" checked> Loop</label>
-            <label class="mm-check mm-loop" title="The camera moves with the monster when a motion carries it away"><input type="checkbox" id="follow" checked> Follow</label>
-            <label class="mm-speed"><span class="search-label">Speed</span>
-              <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
-            <input type="range" id="scrub" class="mm-scrub" min="0" max="0" step="1" value="0" aria-label="Frame" disabled>
-            <span class="mm-frame" id="frame" aria-live="off">–</span>
-          </div>
-          <p class="mm-hint" id="motion-note"></p>
-        </div>
-      </div>
-      <div class="mm-side">
-        <h3 class="mm-name" id="m-name">Loading…</h3>
-        <p class="mm-sub" id="m-sub"></p>
-        <div class="mm-controls">
-          <label class="mv-field"><span class="search-label">Monster</span><select id="mon" aria-label="Monster"></select></label>
-          <label class="mv-field"><span class="search-label">Quest</span><select id="cls"></select></label>
-          <label class="mv-field"><span class="search-label">State</span><select id="state"></select></label>
-          <label class="mv-field"><span class="search-label">Colour by</span><select id="heat"><option value="">Nothing</option></select></label>
-          <label class="mm-check"><input type="checkbox" id="boxes"> Show hit capsules</label>
-        </div>
-        <div id="card" class="mm-card" aria-live="polite"></div>
-        <ul id="parts" class="mm-parts" aria-label="Parts"></ul>
-        <p class="mm-note" id="m-note"></p>
-      </div>
-    </div>
-    <p id="info" class="note-text mv-info" role="status">Loading…</p>
   </section>
 
   <section class="panel mv-browse" aria-labelledby="mm-browse-h">
@@ -99,6 +60,6 @@
       game assets © CAPCOM CO., LTD., shown for the Hunsterverse community; three.js is MIT-licensed.</p>
   </div>
 </footer>
-<script type="module" src="js/monsters-site.js?v=2"></script>
+<script type="module" src="js/monsters-site.js?v=3"></script>
 </body>
 </html>

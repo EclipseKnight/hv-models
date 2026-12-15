@@ -26,7 +26,8 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `manifest/monsters.json` | the monster list: key, id, form, names, hit parts, idle loop, notes; and the client files not shown |
 | `thumb/monster/<key>.webp` | a picture of each monster model |
 | `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
-| `monsters.html`, `js/monsters-site.js` | the monster page: viewer with hit parts, hitzone values, heat map, motions, list with pictures |
+| `monsters.html`, `js/monsters-site.js` | the monster page: the viewer, its address, list with pictures |
+| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
@@ -142,7 +143,7 @@ the manifests and glb files from this site. GitHub Pages limits: published site 
 bandwidth, deployments time out after 10 minutes
 ([docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)). With the monster
 motions (15 Dec 2026) the site is about 966 MB, so little more fits: the motion files can move to a site of their
-own (copy `motion/` and `manifest/motions.json`, point `MOTIONS` in `js/monsters-site.js` at its address; Pages'
+own (copy `motion/` and `manifest/motions.json`, point `MOTIONS` in `js/monster-viewer.js` at its address; Pages'
 CORS header makes that work).
 
 ## Addresses (deep links)
