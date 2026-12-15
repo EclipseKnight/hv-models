@@ -717,7 +717,7 @@ export function mountMonsterViewer(container, opts = {}) {
       (e.note ? e.note + ' ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
       'follow their bones while one plays' + (glbIdle || (motionList && motionList.idle != null) ? '; the idle loop is the ' +
         'standing loop picked by rule (the game\'s own idle id was not traced).' : '.');
-    $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom. ' + (info.groups.length ?
+    $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom; click it, then W A S D or the arrow keys move, Q / E turn, R / F up and down, Shift faster. ' + (info.groups.length ?
       info.groups.filter((g) => g.vertices).length + ' hit parts.' : 'No hit parts for this model.');
     motionsUi();
     motionUiState();
@@ -785,6 +785,57 @@ export function mountMonsterViewer(container, opts = {}) {
     const to = THREE.MathUtils.clamp(d * f, controls.minDistance, controls.maxDistance);
     if (d > 0) { camera.position.copy(controls.target).addScaledVector(off, to / d); controls.update(); }
   }
+  // keys, while the 3D view has focus (click it, or Tab to it): W A S D or the arrows move the camera and the point it
+  // looks at across the ground, Q / E turn around that point, R / F (or Page Up / Down) move up and down, + / - zoom,
+  // 0 or Home resets the view; Shift goes 3x faster. The speed follows the camera's distance, so small and huge
+  // monsters feel alike. Held keys move every frame (keyMove, from the render loop); nothing reacts while focus is
+  // anywhere else on the page.
+  const held = new Set();
+  const HELD_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight',
+    'KeyQ', 'KeyE', 'KeyR', 'PageUp', 'KeyF', 'PageDown', 'ShiftLeft', 'ShiftRight']);
+  dom.tabIndex = 0;
+  dom.style.outline = 'none';
+  dom.setAttribute('aria-label', '3D view: W A S D or the arrow keys move, Q and E turn, R and F go up and down, plus and minus zoom, 0 resets');
+  dom.addEventListener('pointerdown', () => dom.focus({ preventScroll: true }));
+  dom.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (HELD_KEYS.has(ev.code)) { held.add(ev.code); if (ev.key === 'Shift') return; }
+    else if (ev.key === '+' || ev.key === '=') zoom(0.8);
+    else if (ev.key === '-' || ev.key === '_') zoom(1.25);
+    else if (ev.key === '0' || ev.code === 'Home') resetView();
+    else return;
+    ev.preventDefault(); // no page scrolling under the arrows, Page Up / Down or Home
+    ev.stopPropagation(); // and no page shortcuts for the same keys
+  });
+  dom.addEventListener('keyup', (ev) => { held.delete(ev.code); });
+  dom.addEventListener('blur', () => held.clear());
+  const UP = new THREE.Vector3(0, 1, 0);
+  function keyMove(dt) {
+    if (!held.size) return;
+    const k = (c) => (held.has(c) ? 1 : 0);
+    const fwd = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown');
+    const side = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft');
+    const rise = k('KeyR') + k('PageUp') - k('KeyF') - k('PageDown');
+    const turn = k('KeyE') - k('KeyQ');
+    if (!fwd && !side && !rise && !turn) return;
+    const step = Math.min(dt, 0.1) * (k('ShiftLeft') || k('ShiftRight') ? 3 : 1);
+    const off = camera.position.clone().sub(controls.target);
+    const dist = Math.max(off.length(), 0.1);
+    if (turn) { // 90 degrees a second around the point the camera looks at
+      off.applyAxisAngle(UP, -turn * step * Math.PI / 2);
+      camera.position.copy(controls.target).add(off);
+    }
+    if (fwd || side || rise) {
+      const f = off.clone().negate().setY(0); // the way the camera faces, flat on the ground
+      if (f.lengthSq() < 1e-8) f.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0);
+      f.normalize();
+      const d = new THREE.Vector3().crossVectors(f, UP).multiplyScalar(side).addScaledVector(f, fwd).addScaledVector(UP, rise);
+      if (d.lengthSq() > 1) d.normalize();
+      d.multiplyScalar(dist * 0.5 * step); // half the camera's distance a second
+      camera.position.add(d); controls.target.add(d);
+    }
+    controls.update();
+  }
   // the wheel over the stage zooms and never scrolls the page or a window behind it (the main site shows the viewer
   // in a scrolling window): OrbitControls skips the wheel while a drag is on, and the buttons have no zoom of their own
   stage.parentElement.addEventListener('wheel', (ev) => {
@@ -839,6 +890,7 @@ export function mountMonsterViewer(container, opts = {}) {
       if (mouse && ++frameNo % 3 === 0) hoverAt(mouse); // the part under a still mouse changes as it moves
     }
     frameUi();
+    keyMove(dt);
     if (ground.visible) groundUnder();
     controls.update();
     renderer.render(scene, camera);

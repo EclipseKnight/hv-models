@@ -4,7 +4,7 @@
 // Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&part=<n>&motion=<id or idle>
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=2';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 
