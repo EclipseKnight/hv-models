@@ -105,17 +105,19 @@ with this site's three.js in headless Chromium (incremental; `.thumb-state.json`
 
 ## Monsters
 
-`monsters.html`: every monster id's model (173) and every Zenith form (22), 195 files, 91.2 MB, from the client's
-`dat/emmodel/em%03d.pac` (SD; Berserk Raviente from its first stage file `em149_1.pac`). Point at a part (or tap
+`monsters.html`: every monster id's model (160) and every Zenith form (22), 182 files, 90.0 MB, from the client's
+`dat/emmodel/em%03d.pac` (SD; Berserk Raviente from its first stage file `em149_1.pac`). The 13 ids whose packs are
+not monsters (rocks, a cactus, fixtures, a cart, NPCs, the Bento Event boulder, the MezFes target: hvmhfz_re part
+396) are left out; the manifest's `not_shown` gives each reason. Point at a part (or tap
 it) and it lights up with its hitzone values (cut, impact, shot, the five elements, stun) and break value for the
 quest class (Low Rank, High Rank, HR100+ and Hardcore, G Rank; Zenith forms: Zenith) and monster state picked;
 "Colour by" tints the whole body by one column (blue resists, red weak); "Show hit capsules" draws the game's
 capsules. The parts are the game's own: the hurtbox list the game uses for the monster (bone, capsule, hitzone
 row, break part), each vertex in the part of the capsule that holds it; names are community labels where known,
-else "part N". 193 of the 195 have hit parts; Nigurma (18) has no active capsule and Costumed Uruki (173) builds
-its list at run time, so those two are models only. 159 carry the game's standing loop as the glTF animation
+else "part N". 181 of the 182 have hit parts; Costumed Uruki (173) builds its list at run time, so it is a model
+only. 174 carry the game's standing loop as the glTF animation
 `idle`; the still pose is the model as stored. Cut pieces (tail tips) that the files keep apart are put back on
-the tail.
+the tail (a piece a file already keeps in place hangs from its tail bone: Zenith Gasurabazura, part 396).
 
 **Glow layers, ground, zoom** (hvmhfz_re part 395): meshes the game draws with another blend than plain alpha (glow
 shells, Zenith glows, White Fatalis' neck marks: 78 entries) carry it in their material's `extras.blend`
@@ -124,7 +126,7 @@ ground": a see-through grid at the level the monster stands on (moves that dig i
 view zoom; the wheel over the viewer never scrolls the page behind it.
 
 **Motions** (hvmhfz_re part 392): the Motion bar under the viewer lists every motion of the monster from the game's
-own motion files (13,474 for 194 of the 195 entries; numbered as in the game, their names are not known): the
+own motion files (13,474 for 194 of the 195 entries of part 392; numbered as in the game, their names are not known): the
 still pose first, then the idle loop, then "Motion N (length, loop, partial)"; Play/Pause, Loop, Follow (the camera
 moves with the monster), speed 0.25x-2x and a frame scrubber; hover and the capsules follow the moving pose.
 `motion/<key>.json` (the list: `file`, `idle`, `motions` [[id, frames, flags 1 loop 2 partial 4 idle 8 float keys,
