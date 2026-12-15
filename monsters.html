@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunsterverse models: Monster Hunter Frontier ZZ monsters in 3D with their hitzones</title>
+<meta name="description" content="3D models of every Monster Hunter Frontier ZZ monster: point at a part to see its hitzone and break values.">
+<meta name="theme-color" content="#150e09">
+<link rel="icon" href="assets/favicon.png?v=1">
+<link rel="stylesheet" href="css/site.css?v=1">
+<link rel="stylesheet" href="css/models.css?v=2">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="https://frontier.hunsterverse.net/" aria-label="Hunsterverse Z home"><img class="brand-logo" src="assets/hunsterverse.webp" alt="Hunsterverse Z" width="90" height="64"></a>
+    <nav aria-label="Main">
+      <a class="navlink" href="index.html"><span class="mv-long">Armour &amp; weapons</span><span class="mv-short">Armour</span></a>
+      <a class="navlink" href="monsters.html" aria-current="page">Monsters</a>
+      <a class="navlink mv-wide" href="https://frontier.hunsterverse.net/monsters.html">Monster data</a>
+      <a class="navlink nav-cta" href="https://frontier.hunsterverse.net/">Back to frontier.hunsterverse.net</a>
+    </nav>
+  </div>
+</header>
+
+<main id="content" class="page wrap wide">
+  <div class="page-head">
+    <p class="kicker">Hunsterverse models</p>
+    <h1>Monsters in 3D</h1>
+    <p class="page-sub">Every monster of Monster Hunter Frontier ZZ from the game's own files. Point at a part (or tap it)
+      to see its hitzone values: the parts are the game's own hit capsules, the values its hitzone rows for the
+      quest class and monster state you pick.</p>
+  </div>
+
+  <section class="panel mm-viewer" aria-labelledby="mm-title">
+    <div class="panel-head"><h2 id="mm-title">Viewer</h2><span class="panel-note" id="mm-what"></span></div>
+    <div class="mm-layout">
+      <div class="mm-stage-box">
+        <div id="stage" class="mv-stage"></div>
+        <div id="tip" class="mm-tip" hidden></div>
+        <span class="mm-stage-buttons">
+          <button type="button" class="ghost-btn small dark" id="animate" aria-pressed="false" hidden>Animate</button>
+          <button type="button" class="ghost-btn small dark" id="reset">Reset view</button>
+        </span>
+      </div>
+      <div class="mm-side">
+        <h3 class="mm-name" id="m-name">Loading…</h3>
+        <p class="mm-sub" id="m-sub"></p>
+        <div class="mm-controls">
+          <label class="mv-field"><span class="search-label">Monster</span><select id="mon" aria-label="Monster"></select></label>
+          <label class="mv-field"><span class="search-label">Quest</span><select id="cls"></select></label>
+          <label class="mv-field"><span class="search-label">State</span><select id="state"></select></label>
+          <label class="mv-field"><span class="search-label">Colour by</span><select id="heat"><option value="">Nothing</option></select></label>
+          <label class="mm-check"><input type="checkbox" id="boxes"> Show hit capsules</label>
+        </div>
+        <div id="card" class="mm-card" aria-live="polite"></div>
+        <ul id="parts" class="mm-parts" aria-label="Parts"></ul>
+        <p class="mm-note" id="m-note"></p>
+      </div>
+    </div>
+    <p id="info" class="note-text mv-info" role="status">Loading…</p>
+  </section>
+
+  <section class="panel mv-browse" aria-labelledby="mm-browse-h">
+    <div class="panel-head"><h2 id="mm-browse-h">All monsters</h2><span class="panel-note" id="b-count"></span></div>
+    <div class="chips" id="b-kinds" role="group" aria-label="Which">
+      <button type="button" class="chip" data-k="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-k="zenith" aria-pressed="false">Zenith forms</button>
+      <button type="button" class="chip" data-k="parts" aria-pressed="false">With hit parts</button>
+    </div>
+    <div class="toolbar">
+      <label class="search"><span class="search-label">Search</span><input type="search" id="b-q" placeholder="Name or id"></label>
+      <span class="toolbar-note" id="b-note"></span>
+    </div>
+    <ul class="mv-grid" id="b-grid"></ul>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p><a href="https://frontier.hunsterverse.net/">frontier.hunsterverse.net</a> · <a href="https://frontier.hunsterverse.net/monsters.html">Monster data</a> · <a href="index.html">Armour and weapons in 3D</a> · <a href="https://github.com/EclipseKnight/hv-models">The files</a></p>
+    <p>Hunsterverse, a Monster Hunter Frontier ZZ private server. Not affiliated with Capcom. The models and textures are
+      game assets © CAPCOM CO., LTD., shown for the Hunsterverse community; three.js is MIT-licensed.</p>
+  </div>
+</footer>
+<script type="module" src="js/monsters-site.js?v=1"></script>
+</body>
+</html>

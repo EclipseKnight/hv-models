@@ -2,3 +2,4 @@
 *.part.glb
 .thumb-state.json
 *.webp.part
+.monster-state.json

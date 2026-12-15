@@ -1,6 +1,6 @@
 # Hunsterverse models
 
-3D models of every armour piece (male and female) and every weapon of Monster Hunter Frontier ZZ, as web-ready
+3D models of every armour piece (male and female), every weapon and every monster of Monster Hunter Frontier ZZ, as web-ready
 glTF binary (`.glb`) files, for the Hunsterverse community site
 [frontier.hunsterverse.net](https://frontier.hunsterverse.net/). Served as a static GitHub Pages site of its own
 (the main site has its own 1 GB limit). `index.html` is the browser, in the main site's look: pick an armour slot or weapon
@@ -22,6 +22,10 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `manifest/summary.json` | build counts, sizes, models the client lacks, failures |
 | `thumb/armour/m/<slot>/<model>.webp`, `thumb/armour/f/<slot>/<model>.webp`, `thumb/weapon/<name>.webp` | a picture of each model file: 256 x 256 WebP, transparent background (see "Pictures") |
 | `manifest/thumbs.json` | picture size, format, the camera rule of each kind, counts, failures |
+| `monster/<key>.glb`, `monster/<key>.json` | one monster model with its hit parts (see "Monsters"); key `em011` = monster id 11, `em011_e` = its Zenith form |
+| `manifest/monsters.json` | the monster list: key, id, form, names, hit parts, idle loop, notes; and the client files not shown |
+| `thumb/monster/<key>.webp` | a picture of each monster model |
+| `monsters.html`, `js/monsters-site.js` | the monster page: viewer with hit parts, hitzone values, heat map, idle loop, list with pictures |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
@@ -97,6 +101,28 @@ both shown), weapons diagonal with the tip to the top right (bowguns from the si
 pair), each framed to fill the picture with a small margin. Drawn by hvmhfz_re's `tools/models/render_thumbs.py`
 with this site's three.js in headless Chromium (incremental; `.thumb-state.json` is git-ignored).
 
+## Monsters
+
+`monsters.html`: every monster id's model (173) and every Zenith form (22), 195 files, 89.8 MB, from the client's
+`dat/emmodel/em%03d.pac` (SD; Berserk Raviente from its first stage file `em149_1.pac`). Point at a part (or tap
+it) and it lights up with its hitzone values (cut, impact, shot, the five elements, stun) and break value for the
+quest class (Low Rank, High Rank, HR100+ and Hardcore, G Rank; Zenith forms: Zenith) and monster state picked;
+"Colour by" tints the whole body by one column (blue resists, red weak); "Show hit capsules" draws the game's
+capsules. The parts are the game's own: the hurtbox list the game uses for the monster (bone, capsule, hitzone
+row, break part), each vertex in the part of the capsule that holds it; names are community labels where known,
+else "part N". 193 of the 195 have hit parts; Nigurma (18) has no active capsule and Costumed Uruki (173) builds
+its list at run time, so those two are models only. 159 carry the game's standing loop as the glTF animation
+`idle` ("Animate"; the rest have none the rule accepts); the still pose is the model as stored. Cut pieces
+(tail tips) that the files keep apart are put back on the tail.
+
+Files: in each glb the vertex's part is `COLOR_0` red x 255 (not a colour: read it back, then turn vertex colours
+off); `monster/<key>.json` holds `groups` (parts: hitzone row, break part, names), `by_class` (class -> `rows`
+[state][hitzone row] = 9 values, `breaks`), `boxes` (capsules in metres, bind pose, with their bone), `idle`.
+Built by hvmhfz_re's `tools/models/build_monsters.py --out DIR` (incremental, `.monster-state.json` git-ignored;
+about 11 minutes for all with 2 workers), pictures by `render_thumbs.py --only monster`. Address:
+`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2`. The other client files (`_b`, `_c`, `_d` looks,
+Raviente stage copies, 108 files, about 65 MB more) and the HD packs are not shown (`not_shown` in the manifest).
+
 ## CORS
 
 GitHub Pages answers every request with `Access-Control-Allow-Origin: *` (checked on frontier.hunsterverse.net's
@@ -120,5 +146,5 @@ models.hunsterverse.net. Keep `viewer.js`'s `createViewer` API and the manifests
 ## Serve locally
 
 ```sh
-python3 -m http.server 8382    # then http://127.0.0.1:8382/ and http://127.0.0.1:8382/viewer/demo.html
+python3 -m http.server 8382    # then http://127.0.0.1:8382/, /monsters.html and /viewer/demo.html
 ```

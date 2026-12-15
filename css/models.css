@@ -39,3 +39,58 @@
   .mv-stage-box{height:62vh}
   .search input{min-width:0;width:100%}
 }
+
+/* the monster page (monsters.html) */
+.mm-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.mm-stage-box{position:relative;height:min(72vh,660px);min-height:320px;border:1px solid var(--frame);border-radius:6px;
+  overflow:hidden;background:#1b130d}
+.mm-stage-buttons{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+.mm-stage-buttons .ghost-btn{min-height:40px}
+.mm-stage-buttons .ghost-btn[aria-pressed="true"]{color:var(--gold-pale);border-color:var(--gold)}
+.mm-tip{position:absolute;pointer-events:none;z-index:2;min-width:210px;max-width:240px;padding:8px 10px;border-radius:4px;
+  background:rgba(27,19,13,.94);border:1px solid var(--frame);color:var(--text-light,#eadfcf);font:.82rem/1.35 var(--font-ui)}
+.mm-tip .mm-card-head b{color:var(--gold-bright)}
+.mm-tip .mm-card-head span,.mm-tip .mm-small{color:#bfae92}
+.mm-tip .mm-hz th{color:#eadfcf}
+.mm-side{min-width:0;font:.9rem/1.4 var(--font-ui)}
+.mm-name{margin:0;font:700 1.15rem/1.3 var(--font-ui);color:var(--ink)}
+.mm-sub{margin:4px 0 12px;color:var(--ink-soft);font-size:.82rem;overflow-wrap:anywhere}
+.mm-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}
+.mm-controls .mv-field:first-child{grid-column:1/-1}
+.mm-controls select{max-width:none;width:100%}
+.mm-check{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;color:var(--ink)}
+.mm-check input{width:20px;height:20px}
+.mm-card{min-height:3em;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--parchment-3)}
+.mm-card-head{margin:0 0 4px}
+.mm-card-head span{color:var(--ink-soft);font-size:.8rem}
+.mm-hint{margin:2px 0;color:var(--ink-soft);font-size:.85rem}
+.mm-hz{border-collapse:collapse;width:100%}
+.mm-hz th{text-align:left;font-weight:600;padding:1px 6px 1px 0;white-space:nowrap}
+.mm-hz td{padding:1px 4px;text-align:right;font-variant-numeric:tabular-nums;width:2.6em}
+.mm-hz td.weak{color:#c2410c;font-weight:700}
+.mm-tip .mm-hz td.weak{color:#ff9a6c}
+.mm-hz td.mm-bar-cell{width:100%;text-align:left}
+.mm-bar{display:block;height:8px;background:rgba(94,75,52,.35);border-radius:2px;overflow:hidden}
+.mm-bar i{display:block;height:8px}
+.mm-small{font-size:.75rem;color:var(--ink-soft);text-align:left !important}
+.mm-parts{list-style:none;margin:10px 0 0;padding:0;max-height:300px;overflow-y:auto;border-top:1px solid var(--line)}
+.mm-parts button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 8px;
+  border:0;border-bottom:1px solid rgba(189,166,122,.45);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mm-parts small{color:var(--ink-soft)}
+.mm-parts li.on button,.mm-parts button:hover,.mm-parts button:focus-visible{background:rgba(183,138,51,.2)}
+.mm-parts button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--gold)}
+.mm-note{margin:10px 0 0;color:var(--ink-soft);font-size:.78rem}
+@media (max-width:860px){
+  .mm-layout{grid-template-columns:1fr}
+  .mm-stage-box{height:56vh;min-height:280px}
+  .mm-parts{max-height:none}
+}
+
+/* the site's own pages in the bar; on phones short labels, and the main site through the logo and footer */
+.mv-short{display:none}
+@media (max-width:560px){
+  .mv-long{display:none}
+  .mv-short{display:inline}
+  .site-nav .nav-cta{display:none}
+  .site-nav .navlink{padding-left:10px;padding-right:10px}
+}
