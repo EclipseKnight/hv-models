@@ -27,7 +27,7 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `thumb/monster/<key>.webp` | a picture of each monster model |
 | `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
 | `monsters.html`, `js/monsters-site.js` | the monster page: the viewer, its address, list with pictures |
-| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
+| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, ground, layers, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
 | `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
@@ -105,7 +105,7 @@ with this site's three.js in headless Chromium (incremental; `.thumb-state.json`
 
 ## Monsters
 
-`monsters.html`: every monster id's model (173) and every Zenith form (22), 195 files, 89.8 MB, from the client's
+`monsters.html`: every monster id's model (173) and every Zenith form (22), 195 files, 91.2 MB, from the client's
 `dat/emmodel/em%03d.pac` (SD; Berserk Raviente from its first stage file `em149_1.pac`). Point at a part (or tap
 it) and it lights up with its hitzone values (cut, impact, shot, the five elements, stun) and break value for the
 quest class (Low Rank, High Rank, HR100+ and Hardcore, G Rank; Zenith forms: Zenith) and monster state picked;
@@ -116,6 +116,12 @@ else "part N". 193 of the 195 have hit parts; Nigurma (18) has no active capsule
 its list at run time, so those two are models only. 159 carry the game's standing loop as the glTF animation
 `idle`; the still pose is the model as stored. Cut pieces (tail tips) that the files keep apart are put back on
 the tail.
+
+**Glow layers, ground, zoom** (hvmhfz_re part 395): meshes the game draws with another blend than plain alpha (glow
+shells, Zenith glows, White Fatalis' neck marks: 78 entries) carry it in their material's `extras.blend`
+([source, destination, op] as Direct3D names) and are drawn that way; "Show glow layers" turns them off. "Show
+ground": a see-through grid at the level the monster stands on (moves that dig in go under it). - / + beside Reset
+view zoom; the wheel over the viewer never scrolls the page behind it.
 
 **Motions** (hvmhfz_re part 392): the Motion bar under the viewer lists every motion of the monster from the game's
 own motion files (13,474 for 194 of the 195 entries; numbered as in the game, their names are not known): the
@@ -128,10 +134,12 @@ motion is picked, and each motion becomes a three.js clip in the browser. Built 
 
 Files: in each glb the vertex's part is `COLOR_0` red x 255 (not a colour: read it back, then turn vertex colours
 off); `monster/<key>.json` holds `groups` (parts: hitzone row, break part, names), `by_class` (class -> `rows`
-[state][hitzone row] = 9 values, `breaks`), `boxes` (capsules in metres, bind pose, with their bone), `idle`.
+[state][hitzone row] = 9 values, `breaks`), `boxes` (capsules in metres, bind pose, with their bone), `idle`,
+`layers` (only where there are any: mesh, blend, vertices).
 Built by hvmhfz_re's `tools/models/build_monsters.py --out DIR` (incremental, `.monster-state.json` git-ignored;
 about 11 minutes for all with 2 workers), pictures by `render_thumbs.py --only monster`. Address:
-`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2&motion=12` (`motion=idle` for the idle loop);
+`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2&motion=12` (`motion=idle` for the idle loop;
+`ground=0`, `layers=0` turn those off);
 links from other pages can put it in the hash: `monsters.html#em011&motion=12`. The other client files (`_b`, `_c`, `_d` looks,
 Raviente stage copies, 108 files, about 65 MB more) and the HD packs are not shown (`not_shown` in the manifest).
 

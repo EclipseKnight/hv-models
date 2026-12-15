@@ -1,10 +1,10 @@
 // The models site's monster page (monsters.html): the viewer (js/monster-viewer.js, the same module the main site's
 // 3D window imports), the address, and the list with pictures.
 //
-// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&part=<n>&motion=<id or idle>
+// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&part=<n>&motion=<id or idle>
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=1';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,7 +21,9 @@ const q0 = linkParams();
 let list = [];
 
 const viewer = mountMonsterViewer(document.querySelector('.mm-viewer'), {
-  pickLabel: 'Monster', heat: q0.get('heat'), boxes: q0.get('boxes') === '1', dir: q0.get('dir') || undefined,
+  pickLabel: 'Monster', heat: q0.get('heat'), boxes: q0.get('boxes') === '1', ground: q0.get('ground') !== '0',
+  layers: q0.get('layers') !== '0',
+  dir: q0.get('dir') || undefined,
   status: document.body,
   onChange(q) { // the address, and the name in the panel's head and the tab
     history.replaceState(null, '', '?' + q);

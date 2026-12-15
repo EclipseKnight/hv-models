@@ -5,8 +5,9 @@
 //   const v = mountMonsterViewer(container, { entries, key, ... });   // see mountMonsterViewer below
 //
 // It builds its own controls in a <div class="mmv"> appended to container: the stage (orbit, hover / tap a part:
-// its hitzone card), Reset view, the Motion bar (every motion of the model, Play / Pause, Loop, Follow, speed, frame
-// scrubber), the entry picker (Monster or Form), Quest, State, Colour by (heat map), Show hit capsules, the parts list.
+// its hitzone card; a ground grid at the standing level), zoom - / +, Reset view, the Motion bar (every motion of the
+// model, Play / Pause, Loop, Follow, speed, frame scrubber), the entry picker (Monster or Form), Quest, State, Colour
+// by (heat map), Show hit capsules, Show ground, Show glow layers, the parts list.
 // Styles: css/monster-viewer.css beside it (linked once by this module unless the page has link[data-mm-css]).
 // Every file is fetched by an absolute URL made from this module's own URL (import.meta.url): the models site's
 // manifest, monster/<key>.json and .glb, three.js beside it; the motions from their own Pages site (MOTIONS).
@@ -183,6 +184,22 @@ function addTint(mat) {
   mat.customProgramCacheKey = () => 'hlc';
 }
 
+// A layer the game draws with another blend than plain alpha (glow over the body; White Fatalis' neck marks):
+// the glb's material extras.blend = [source, destination, op], Direct3D's names (hvmhfz_re fmod.read_blend, part 395)
+const FACTOR = { ZERO: THREE.ZeroFactor, ONE: THREE.OneFactor, SRCALPHA: THREE.SrcAlphaFactor, INVSRCALPHA: THREE.OneMinusSrcAlphaFactor,
+  DESTALPHA: THREE.DstAlphaFactor, INVDESTALPHA: THREE.OneMinusDstAlphaFactor, SRCCOLOR: THREE.SrcColorFactor,
+  INVSRCCOLOR: THREE.OneMinusSrcColorFactor, DESTCOLOR: THREE.DstColorFactor, INVDESTCOLOR: THREE.OneMinusDstColorFactor };
+const EQUATION = { ADD: THREE.AddEquation, SUBTRACT: THREE.SubtractEquation, REVSUBTRACT: THREE.ReverseSubtractEquation };
+function gameBlend(mat) {
+  const b = mat.userData && mat.userData.blend;
+  if (!Array.isArray(b) || !(b[0] in FACTOR) || !(b[1] in FACTOR)) return false;
+  mat.blending = THREE.CustomBlending;
+  mat.blendSrc = FACTOR[b[0]]; mat.blendDst = FACTOR[b[1]]; mat.blendEquation = EQUATION[b[2]] ?? THREE.AddEquation;
+  mat.blendEquationAlpha = THREE.MaxEquation; // coverage: never less than what is under it (a picture's clear background)
+  mat.transparent = true; mat.depthWrite = false; mat.alphaTest = 0;
+  return true;
+}
+
 const secs = (frames) => (frames / FPS).toFixed(frames < 300 ? 1 : 0) + ' s';
 function motionLabel(row, idle) { // row: [id, frames, flags, bones driven]
   const [id, frames, flags, nodes] = row, bits = [secs(frames)];
@@ -211,6 +228,8 @@ function markup(P, o) {
       <div id="${P}stage" class="mv-stage"></div>
       <div id="${P}tip" class="mm-tip" hidden></div>
       <span class="mm-stage-buttons">
+        <button type="button" class="ghost-btn small dark mm-zoom" id="${P}zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button type="button" class="ghost-btn small dark mm-zoom" id="${P}zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" class="ghost-btn small dark mm-reset" id="${P}reset">Reset view</button>
       </span>
     </div>
@@ -238,6 +257,8 @@ function markup(P, o) {
       <label class="mv-field"><span class="search-label">State</span><select id="${P}state"></select></label>
       <label class="mv-field"><span class="search-label">Colour by</span><select id="${P}heat"><option value="">Nothing</option></select></label>
       <label class="mm-check"><input type="checkbox" id="${P}boxes"> Show hit capsules</label>
+      <label class="mm-check" title="The level the monster stands on: moves that dig in go below it"><input type="checkbox" id="${P}ground" checked> Show ground</label>
+      <label class="mm-check" id="${P}layers-row" title="Layers the game draws over the body with their own blending (glow, charge, cloak); some show only in some states in the game" hidden><input type="checkbox" id="${P}layers" checked> Show glow layers</label>
     </div>
     <div id="${P}card" class="mm-card" aria-live="polite"></div>
     <ul id="${P}parts" class="mm-parts" aria-label="Parts"></ul>
@@ -246,7 +267,7 @@ function markup(P, o) {
 </div>
 <p id="${P}info" class="note-text mv-info" role="status">Loading…</p>`;
 }
-const IDS = ['stage', 'tip', 'reset', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
+const IDS = ['stage', 'tip', 'reset', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
   'mon', 'cls', 'state', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
 
 /**
@@ -256,6 +277,8 @@ const IDS = ['stage', 'tip', 'reset', 'motion', 'play', 'loop', 'follow', 'speed
  *   key          an entry to show at once (then quest, state, part, motion: its quest class, state, pinned part,
  *                motion '' | 'idle' | id); without it, call show(key, keep) yourself
  *   heat, boxes  Colour by column ('cut' … 'stun', '' = nothing) and Show hit capsules at the start
+ *   ground       Show ground at the start (default true)
+ *   layers       Show glow layers at the start (default true; the box shows only for a model that has them)
  *   pickLabel    the picker's label ('Monster'); optionLabel(entry) its rows (default the entry's name)
  *   compact      true: for a window (no name heading, no link to the main site's page, a smaller stage)
  *   idPrefix     put before every id of the viewer's elements (default '')
@@ -263,9 +286,9 @@ const IDS = ['stage', 'tip', 'reset', 'motion', 'play', 'loop', 'follow', 'speed
  *                scripts the state (default the viewer's own root)
  *   dir          the camera's direction at the start, [x, y, z] or 'x,y,z'
  *   onChange(params)  called when what is on show changes: params = URLSearchParams m, class, state, heat, boxes,
- *                part, motion as the models site's address takes them (monsters.html?<params>)
+ *                ground, layers (0 when off), part, motion as the models site's address takes them (monsters.html?<params>)
  * API: show(key, keep) -> Promise<bool>, setMotion(value) -> Promise<bool>, setAnimate(on), params(), entry(),
- *   motions(), current(), stepAnimation(t), hoverAt(x, y), partPoint(g), bones(), bounds(), view(dir), resetView(),
+ *   motions(), current(), stepAnimation(t), hoverAt(x, y), partPoint(g), bones(), bounds(), view(dir), resetView(), zoom(f),
  *   setEntries(list), info(text), dispose(); root, renderer, scene, camera, ready (Promise of the first show).
  */
 export function mountMonsterViewer(container, opts = {}) {
@@ -300,6 +323,41 @@ export function mountMonsterViewer(container, opts = {}) {
   const ray = new THREE.Raycaster();
   const ptr = new THREE.Vector2();
 
+  // the ground: the level the monster stands on (model y 0: the motions' root height is measured from it, the
+  // still pose stands there), a grid fading out from the middle, see-through so parts below it (a burrowing move)
+  // still show; not in the hover list, so it never takes the pointer
+  const ground = new THREE.Group();
+  ground.name = 'ground';
+  scene.add(ground);
+  let cell = 1;
+  function makeGround(r) {
+    for (const o of [...ground.children]) { ground.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    const R = Math.max(2, r * 1.8), steps = [0.25, 0.5, 1, 2, 5, 10, 20];
+    cell = steps.find((c) => R / c <= 8) || 20;
+    const n = Math.ceil(R / cell), half = n * cell, fade = (x, z) => Math.max(0, 1 - Math.hypot(x, z) / half);
+    const pos = [], col = [];
+    const seg = (x1, z1, x2, z2) => { // a line in short pieces, each end as clear as its distance from the middle
+      const k = 2 * n;
+      for (let i = 0; i < k; i++) {
+        for (const t of [i / k, (i + 1) / k]) {
+          const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+          pos.push(x, 0, z); col.push(0.85, 0.74, 0.52, 0.55 * fade(x, z));
+        }
+      }
+    };
+    for (let i = -n; i <= n; i++) { seg(i * cell, -half, i * cell, half); seg(-half, i * cell, half, i * cell); }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    ground.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })));
+    const disc = new THREE.CircleGeometry(half, 64).rotateX(-Math.PI / 2), dp = disc.attributes.position;
+    const dc = new Float32Array(dp.count * 4);
+    for (let i = 0; i < dp.count; i++) dc.set([0.55, 0.47, 0.34, 0.22 * fade(dp.getX(i), dp.getZ(i))], i * 4);
+    disc.setAttribute('color', new THREE.BufferAttribute(dc, 4));
+    ground.add(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
+    for (const o of ground.children) { o.renderOrder = 1; o.frustumCulled = false; }
+  }
+
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
@@ -330,6 +388,7 @@ export function mountMonsterViewer(container, opts = {}) {
     const heat = $('heat').value, a = active();
     const gc = info.groups.map((g) => { const v = heat && values(g); return v ? heatColour(v[heat], heat) : null; });
     for (const m of meshes) {
+      if (m.userData.layer) continue;
       const hg = m.geometry.getAttribute('_hitgroup'), t = m.geometry.getAttribute('hlc');
       for (let i = 0; i < t.count; i++) {
         const g = hg ? hg.getX(i) : -1;
@@ -345,9 +404,17 @@ export function mountMonsterViewer(container, opts = {}) {
       li.classList.toggle('on', on);
       li.querySelector('button').setAttribute('aria-pressed', String(+li.dataset.g === pinned));
     }
-    $('card').innerHTML = a >= 0 ? card(info.groups[a]) :
+    const cardEl = $('card');
+    if (!cardEl.dataset.minH && info.groups.length && cardEl.offsetParent) { // size the box for a full card up front
+      cardEl.innerHTML = card(info.groups[0]); cardEl.dataset.minH = cardEl.offsetHeight;
+      cardEl.style.minHeight = cardEl.dataset.minH + 'px';
+    }
+    cardEl.innerHTML = a >= 0 ? card(info.groups[a]) :
       '<p class="mm-hint">' + (info.groups.length ? 'Point at a part of the monster (or tap it, or a row below).' :
         'This model has no hit parts to show.') + '</p>';
+    // the card's box only grows (to the tallest card shown), so hovering parts never resizes the panel or a modal
+    const ch = cardEl.offsetHeight;
+    if (ch > (+cardEl.dataset.minH || 0)) { cardEl.dataset.minH = ch; cardEl.style.minHeight = ch + 'px'; }
   }
 
   function card(g) {
@@ -402,6 +469,13 @@ export function mountMonsterViewer(container, opts = {}) {
       boxes.push(mesh);
     }
     paint();
+  }
+
+  function groundUnder() { // the grid moves with the monster a whole cell at a time, so its lines stay put
+    const r = bones.get(2);
+    if (!r || !root3) { ground.position.set(0, 0, 0); return; }
+    const p = r[0].getWorldPosition(new THREE.Vector3());
+    ground.position.set(Math.round(p.x / cell) * cell, 0, Math.round(p.z / cell) * cell);
   }
 
   function centre() { root3.updateMatrixWorld(true); return new THREE.Box3().setFromObject(root3, true).getCenter(new THREE.Vector3()); }
@@ -539,7 +613,9 @@ export function mountMonsterViewer(container, opts = {}) {
     const dir = new THREE.Vector3(...d0).normalize();
     camera.position.copy(mid).addScaledVector(dir, r / Math.sin(half) * 0.8);
     camera.near = r / 50; camera.far = r * 20; camera.updateProjectionMatrix();
+    controls.minDistance = r * 0.1; controls.maxDistance = r * 8;
     controls.target.copy(mid); controls.update();
+    makeGround(r);
     home = { pos: camera.position.clone(), target: mid.clone() };
   }
 
@@ -551,6 +627,8 @@ export function mountMonsterViewer(container, opts = {}) {
     if (+$('state').value) q.set('state', $('state').value);
     if ($('heat').value) q.set('heat', $('heat').value);
     if ($('boxes').checked) q.set('boxes', '1');
+    if (!$('ground').checked) q.set('ground', '0');
+    if (!$('layers').checked && !$('layers-row').hidden) q.set('layers', '0');
     if (pinned >= 0) q.set('part', pinned);
     if (cur) q.set('motion', cur.value);
     return q;
@@ -604,12 +682,15 @@ export function mountMonsterViewer(container, opts = {}) {
       o.material = o.material.clone();
       o.material.vertexColors = false;
       o.material.metalness = 0; o.material.roughness = Math.max(o.material.roughness, 0.75);
-      addTint(o.material);
+      o.userData.layer = gameBlend(o.material); // a glow layer: drawn as the game blends it, never tinted
+      if (!o.userData.layer) addTint(o.material);
       o.geometry.setAttribute('hlc', new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 4), 4));
       o.frustumCulled = false;
       meshes.push(o);
     });
     scene.add(root3);
+    $('layers-row').hidden = !meshes.some((m) => m.userData.layer);
+    showLayers();
     root3.updateMatrixWorld(true);
     bones.clear();
     root3.traverse((o) => { const m = /bone(\d+)$/.exec(o.name); if (o.isBone && m) bones.set(+m[1], [o, o.matrixWorld.clone()]); });
@@ -661,7 +742,7 @@ export function mountMonsterViewer(container, opts = {}) {
     const rect = renderer.domElement.getBoundingClientRect();
     ptr.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects(meshes, false)[0]; // SkinnedMesh raycasts against the current pose
+    const hit = ray.intersectObjects(meshes.filter((m) => m.visible), false)[0]; // SkinnedMesh raycasts against the current pose
     if (!hit) return -1;
     const hg = hit.object.geometry.getAttribute('_hitgroup');
     return hg ? hg.getX(hit.face.a) : -1;
@@ -698,6 +779,18 @@ export function mountMonsterViewer(container, opts = {}) {
 
   // ---- controls ----------------------------------------------------------------------------------------------
   function resetView() { if (home) { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); } }
+  // the - / + buttons: the camera farther from or nearer to what it looks at, within the wheel's limits
+  function zoom(f) {
+    const off = camera.position.clone().sub(controls.target), d = off.length();
+    const to = THREE.MathUtils.clamp(d * f, controls.minDistance, controls.maxDistance);
+    if (d > 0) { camera.position.copy(controls.target).addScaledVector(off, to / d); controls.update(); }
+  }
+  // the wheel over the stage zooms and never scrolls the page or a window behind it (the main site shows the viewer
+  // in a scrolling window): OrbitControls skips the wheel while a drag is on, and the buttons have no zoom of their own
+  stage.parentElement.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    if (ev.target !== renderer.domElement && ev.deltaY) zoom(ev.deltaY > 0 ? 1.15 : 1 / 1.15);
+  }, { passive: false });
   $('heat').innerHTML += COLS.map((c) => `<option value="${c}">${LABEL[c]}</option>`).join('');
   $('heat').value = COLS.includes(opts.heat) ? opts.heat : '';
   $('boxes').checked = !!opts.boxes;
@@ -707,6 +800,14 @@ export function mountMonsterViewer(container, opts = {}) {
   $('heat').onchange = () => { changed(); paint(); };
   $('boxes').onchange = () => { changed(); drawBoxes(); };
   $('reset').onclick = resetView;
+  $('zoom-in').onclick = () => zoom(0.8);
+  $('zoom-out').onclick = () => zoom(1.25);
+  $('ground').checked = opts.ground !== false;
+  ground.visible = $('ground').checked;
+  $('ground').onchange = () => { ground.visible = $('ground').checked; changed(); };
+  $('layers').checked = opts.layers !== false;
+  const showLayers = () => { for (const m of meshes) if (m.userData.layer) m.visible = $('layers').checked; };
+  $('layers').onchange = () => { showLayers(); changed(); };
   $('motion').onchange = () => setMotion($('motion').value);
   $('play').onclick = playPause;
   $('loop').onchange = () => {
@@ -738,6 +839,7 @@ export function mountMonsterViewer(container, opts = {}) {
       if (mouse && ++frameNo % 3 === 0) hoverAt(mouse); // the part under a still mouse changes as it moves
     }
     frameUi();
+    if (ground.visible) groundUnder();
     controls.update();
     renderer.render(scene, camera);
   });
@@ -751,6 +853,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if (mixer) mixer.stopAllAction();
     if (root3) root3.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     for (const b of boxes) { b.geometry.dispose(); b.material.dispose(); }
+    for (const o of ground.children) { o.geometry.dispose(); o.material.dispose(); }
     renderer.dispose();
     renderer.forceContextLoss();
     root.remove();
@@ -759,7 +862,7 @@ export function mountMonsterViewer(container, opts = {}) {
   if (opts.entries) setEntries(opts.entries);
   const api = {
     root, renderer, scene, camera,
-    show, setEntries, setMotion, setAnimate, params, resetView, dispose,
+    show, setEntries, setMotion, setAnimate, params, resetView, zoom, dispose,
     entry() { return entry; },
     info(text) { $('info').textContent = text; },
     hoverAt(x, y) {
@@ -785,7 +888,7 @@ export function mountMonsterViewer(container, opts = {}) {
       pts.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
       for (const [x, y] of pts.slice(0, 400)) {
         ray.setFromCamera(new THREE.Vector2(x, y), camera);
-        const hit = ray.intersectObjects(meshes, false)[0];
+        const hit = ray.intersectObjects(meshes.filter((m) => m.visible), false)[0];
         const hg = hit && hit.object.geometry.getAttribute('_hitgroup');
         if (hg && hg.getX(hit.face.a) === g) return [(x + 1) / 2 * rect.width, (1 - y) / 2 * rect.height];
       }

@@ -8,7 +8,7 @@
  "render_version": 1,
  "glb_files": 21765,
  "pictures": 21765,
- "bytes": 165953290,
+ "bytes": 165995310,
  "pending": 0,
  "by_kind": {
   "Bow": {
@@ -89,7 +89,7 @@
   },
   "monster": {
    "pictures": 195,
-   "bytes": 1450712
+   "bytes": 1492732
   }
  },
  "rules": {
