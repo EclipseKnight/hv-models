@@ -31,7 +31,7 @@ const CLASSES = { 0: 'Low Rank', 1: 'High Rank', 3: 'HR100+ and Hardcore', 7: 'G
 const MAIN = 'https://frontier.hunsterverse.net/';
 export const BASE = new URL('../', import.meta.url).href; // the models site (this file is js/monster-viewer.js in it)
 const MOTIONS = 'https://eclipseknight.github.io/hv-models-motions/motion/'; // the motion files live on their own Pages site (hv-models-motions, hvmhfz_re part 392): GitHub Pages sends CORS headers
-const FPS = 30, ROT = 2 * Math.PI / 65536, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py)
+const FPS = 30, ROT = 2 * Math.PI / 16384, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py; rotation 2 pi / 16384 since part 393, the DLL's own)
 const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
