@@ -37,7 +37,7 @@ export const BASE = new URL('../', import.meta.url).href; // the models site (th
 const MOTIONS = 'https://eclipseknight.github.io/hv-models-motions/motion/'; // the motion files live on their own Pages site (hv-models-motions, hvmhfz_re part 392): GitHub Pages sends CORS headers
 /** The HD models' folder (hv-models-hd, a third Pages site: the models site is near Pages' 1 GB); opts.hdBase overrides it. */
 export const HD_BASE = 'https://eclipseknight.github.io/hv-models-hd/monster/';
-const HD_STORE = 'mm-hd'; // localStorage: '1' when the HD box was last ticked
+const HD_STORE = 'mm-hd'; // localStorage: '0' when the High Grade (HD) box was last unticked, '1' when ticked (default on)
 const hdLists = new Map(); // HD base -> Promise of the Set of keys with an HD file (its ../manifest.json), shared by every viewer
 function hdKeys(base) {
   if (!hdLists.has(base)) {
@@ -46,7 +46,7 @@ function hdKeys(base) {
   }
   return hdLists.get(base);
 }
-function storedHd() { try { return localStorage.getItem(HD_STORE) === '1'; } catch (e) { return false; } }
+function storedHd() { try { return localStorage.getItem(HD_STORE) !== '0'; } catch (e) { return true; } }
 const FPS = 30, ROT = 2 * Math.PI / 16384, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py; rotation 2 pi / 16384 since part 393, the DLL's own)
 const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -288,7 +288,7 @@ function markup(P, o) {
       <label class="mm-check"><input type="checkbox" id="${P}boxes"> Show hit capsules</label>
       <label class="mm-check" title="The level the monster stands on: moves that dig in go below it"><input type="checkbox" id="${P}ground" checked> Show ground</label>
       <label class="mm-check" id="${P}layers-row" title="Layers the game draws over the body with their own blending (glow, charge, cloak); some show only in some states in the game" hidden><input type="checkbox" id="${P}layers" checked> Show glow layers</label>
-      <label class="mm-check" title="The game's HD model: sharper textures and surface detail (normal and specular maps); a bigger download"><input type="checkbox" id="${P}hd"> HD <small class="mm-hd-note" id="${P}hd-note"></small></label>
+      <label class="mm-check" title="The game's High Grade (HD) model: sharper textures and surface detail (normal and specular maps). Untick it for the lighter standard model on a slow connection"><input type="checkbox" id="${P}hd"> High Grade <small class="mm-hd-note" id="${P}hd-note"></small></label>
     </div>
     <div id="${P}card" class="mm-card" aria-live="polite"></div>
     <ul id="${P}parts" class="mm-parts" aria-label="Parts"></ul>
@@ -309,7 +309,7 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  *   heat, boxes  Colour by column ('cut' … 'stun', '' = nothing) and Show hit capsules at the start
  *   ground       Show ground at the start (default true)
  *   layers       Show glow layers at the start (default true; the box shows only for a model that has them)
- *   hd           HD at the start (true / false; default: as the box was last left on this site, else off)
+ *   hd           High Grade (HD) at the start (true / false; default: as the box was last left on this site, else on)
  *   hdBase       where the HD models are (default HD_BASE; a local server for tests), the folder of <key>.glb / .json
  *                with manifest.json one level up
  *   pickLabel    the picker's label ('Monster'); optionLabel(entry) its rows (default the entry's name)
@@ -667,7 +667,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if ($('boxes').checked) q.set('boxes', '1');
     if (!$('ground').checked) q.set('ground', '0');
     if (!$('layers').checked && !$('layers-row').hidden) q.set('layers', '0');
-    if ($('hd').checked) q.set('hd', '1');
+    if (!$('hd').checked) q.set('hd', '0'); // High Grade is the default
     if (pinned >= 0) q.set('part', pinned);
     if (cur) q.set('motion', cur.value);
     if (+$('look').value) q.set('look', $('look').value);
@@ -701,8 +701,8 @@ export function mountMonsterViewer(container, opts = {}) {
     const motionsP = fetch(MOTIONS + e.key + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if ($('hd').checked) { // the HD files where there are any, else (or when they fail) the SD ones
       try {
-        if ((await hdKeys(hdBase)).has(e.key)) { [doc, gltf] = await files(hdBase); hd = true; } else hdNote = 'no HD file for this one: SD shown';
-      } catch (err) { hdNote = 'HD files not loaded (' + err.message + '): SD shown'; }
+        if ((await hdKeys(hdBase)).has(e.key)) { [doc, gltf] = await files(hdBase); hd = true; } else hdNote = 'no High Grade file for this one: standard shown';
+      } catch (err) { hdNote = 'High Grade files not loaded (' + err.message + '): standard shown'; }
       if (token !== showing || gone) return false;
     }
     try {
@@ -770,7 +770,7 @@ export function mountMonsterViewer(container, opts = {}) {
     $('m-sub').innerHTML = esc('Monster ' + e.id + (e.official ? ' · official name: ' + e.official : '') + ' · ' + e.file) +
       (e.page && !opts.compact ? ` · <a href="${MAIN}monster.html?m=${encodeURIComponent(e.page)}">drops and data</a>` : '');
     $('m-note').textContent = (info.groups.length ? 'Parts: the game\'s hit capsules (' + (info.list || '') + '), grouped by hitzone row and break part; part names are community labels where known. ' : '') +
-      (e.note ? e.note + ' ' : '') + (hd ? 'HD: the game\'s HD model, with its normal and specular maps. ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
+      (e.note ? e.note + ' ' : '') + (hd ? 'High Grade: the game\'s HD model, with its normal and specular maps. ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
       'follow their bones while one plays' + (glbIdle || (motionList && motionList.idle != null) ? '; the idle loop is the ' +
         'standing loop picked by rule (the game\'s own idle id was not traced).' : '.');
     $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom; click it, then W A S D or the arrow keys move, Q / E turn, R / F up and down, Shift faster. ' + (info.groups.length ?
