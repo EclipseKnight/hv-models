@@ -7,7 +7,7 @@
 // It builds its own controls in a <div class="mmv"> appended to container: the stage (orbit, hover / tap a part:
 // its hitzone card; a ground grid at the standing level), zoom - / +, Reset view, the Motion bar (every motion of the
 // model, Play / Pause, Loop, Follow, speed, frame scrubber), the entry picker (Monster or Form), Quest, State, Look (the
-// game's phases: Taikun Zamuza's shell stages, ...; only for an entry with looks), Colour by (heat map), Show hit capsules, Show ground, Show glow layers, HD, the parts list.
+// game's phases: Taikun Zamuza's shell stages, ...; only for an entry with looks), Colour by (heat map), Show hit capsules, Show ground, Show glow layers, HD, Download for Blender (.glb), the parts list.
 // Styles: css/monster-viewer.css beside it (linked once by this module unless the page has link[data-mm-css]).
 // Every file is fetched by an absolute URL made from this module's own URL (import.meta.url): the models site's
 // manifest, monster/<key>.json and .glb, three.js beside it; the motions from their own Pages site (MOTIONS).
@@ -49,6 +49,7 @@ function hdKeys(base) {
 function storedHd() { try { return localStorage.getItem(HD_STORE) !== '0'; } catch (e) { return true; } }
 const FPS = 30, ROT = 2 * Math.PI / 16384, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py; rotation 2 pi / 16384 since part 393, the DLL's own)
 const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
+const EXPORT_MOTIONS = 'all'; // Download for Blender: every motion of the model as an action
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // the styles, once per page (the module's ?v= on the file too, so one bump refreshes both)
@@ -289,6 +290,8 @@ function markup(P, o) {
       <label class="mm-check" title="The level the monster stands on: moves that dig in go below it"><input type="checkbox" id="${P}ground" checked> Show ground</label>
       <label class="mm-check" id="${P}layers-row" title="Layers the game draws over the body with their own blending (glow, charge, cloak); some show only in some states in the game" hidden><input type="checkbox" id="${P}layers" checked> Show glow layers</label>
       <label class="mm-check" title="The game's High Grade (HD) model: sharper textures and surface detail (normal and specular maps). Untick it for the lighter standard model on a slow connection"><input type="checkbox" id="${P}hd"> High Grade <small class="mm-hd-note" id="${P}hd-note"></small></label>
+      <div class="mm-export"><button type="button" class="ghost-btn small" id="${P}export" title="The model as shown (High Grade or not, the Look) with its motions as a .glb file: in Blender, File > Import > glTF 2.0" disabled>Download for Blender (.glb)</button>
+        <small class="mm-export-note" id="${P}export-note" role="status"></small></div>
     </div>
     <div id="${P}card" class="mm-card" aria-live="polite"></div>
     <ul id="${P}parts" class="mm-parts" aria-label="Parts"></ul>
@@ -297,7 +300,7 @@ function markup(P, o) {
 </div>
 <p id="${P}info" class="note-text mv-info" role="status">Loading…</p>`;
 }
-const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'hd', 'hd-note', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
+const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'hd', 'hd-note', 'export', 'export-note', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
   'mon', 'cls', 'state', 'look', 'look-row', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
 
 /**
@@ -325,7 +328,9 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  * API: show(key, keep) -> Promise<bool>, setMotion(value) -> Promise<bool>, setAnimate(on), params(), entry(),
  *   motions(), current(), stepAnimation(t), hoverAt(x, y), partPoint(g), bones(), bounds(), view(dir), resetView(), zoom(f),
  *   setEntries(list), info(text), setHd(on) -> Promise<bool>, hd() -> {on, shown: 'hd' | 'sd'}, setLook(n), look() ->
- *   {n, names: [the entry's looks]} (the game's looks by phase: the JSON's looks, hvmhfz_re part 398), dispose(); root,
+ *   {n, names: [the entry's looks]} (the game's looks by phase: the JSON's looks, hvmhfz_re part 398), exportGlb(o) ->
+ *   Promise<{blob, name, motions}> (what is on show as a .glb for Blender, see exportGlb below; the Download button
+ *   calls it), dispose(); root,
  *   renderer, scene, camera, ready (Promise of the first show).
  */
 export function mountMonsterViewer(container, opts = {}) {
@@ -789,6 +794,7 @@ export function mountMonsterViewer(container, opts = {}) {
     }
     if (view) { camera.position.copy(view.pos); controls.target.copy(view.target); controls.update(); }
     status.dataset.ready = 'ok';
+    $('export').disabled = false;
     return true;
   }
 
@@ -1019,6 +1025,61 @@ export function mountMonsterViewer(container, opts = {}) {
     renderer.render(scene, camera);
   });
 
+  // ---- Download for Blender --------------------------------------------------------------------------------------
+  // The model as shown (SD or High Grade, the Look's pieces, glow layers as ticked; no capsules, ground or lights) with
+  // the motions as animations (one Blender action each; o.motions: 'all' (default), 'current' (the one playing, if
+  // any) or 'none'), the bones in the still pose. viewer/export-glb.js does the file; it loads on the first press.
+  async function exportGlb(o = {}) {
+    if (!entry || !root3 || !info) throw new Error('no model on show');
+    const tok = showing, e = entry, hd = shownHd, model = root3, keepMeshes = new Set(meshes.filter((m) => m.visible)), still = pose; // what shows now (Look, glow layers)
+    const progress = o.onProgress || (() => {});
+    const stale = () => tok !== showing || gone;
+    const want = o.motions || EXPORT_MOTIONS;
+    const clips = [];
+    if (motionList && want !== 'none') {
+      const idle = motionList.idle, b = await bank(motionList.file);
+      const ids = want === 'current' ? (cur ? [cur.value === 'idle' ? idle : +cur.value] : []) : motionList.motions.map((r) => r[0]);
+      let t0 = performance.now();
+      for (let i = 0; i < ids.length; i++) {
+        if (stale()) throw new Error('the model on show changed meanwhile');
+        const m = b.get(ids[i]);
+        if (!m) continue;
+        const clip = clipFor(m, bones, still);
+        clip.name = 'motion ' + String(ids[i]).padStart(3, '0') + (ids[i] === idle ? ' idle' : '');
+        clips.push(clip);
+        if (performance.now() - t0 > 30) { progress(i + 1, ids.length); await new Promise((r) => setTimeout(r)); t0 = performance.now(); } // the page stays responsive
+      }
+    } else if (glbIdle && want !== 'none' && (want === 'all' || (cur && cur.value === 'idle'))) {
+      const clip = glbIdle.clone();
+      clip.name = 'motion ' + String(info.idle.motion).padStart(3, '0') + ' idle';
+      clips.push(clip);
+    }
+    progress(-1, 0);
+    const X = await import('../viewer/export-glb.js?v=1');
+    if (stale()) throw new Error('the model on show changed meanwhile');
+    const name = title(e) + ' (' + e.key + ')' + (hd ? ' HG' : '');
+    const blob = await X.exportGlb(model, { name: title(e), keep: (m) => keepMeshes.has(m), rest: still, clips });
+    if (stale()) throw new Error('the model on show changed meanwhile');
+    return { blob, name: X.fileName(name), motions: clips.length, save: X.saveBlob };
+  }
+  let exporting = false; // the button stays enabled (and keeps the focus) while it works; a second press waits for it
+  $('export').onclick = async () => {
+    const b = $('export'), note = $('export-note');
+    if (exporting) return;
+    exporting = true;
+    b.setAttribute('aria-disabled', 'true'); b.textContent = 'Preparing…'; status.dataset.exported = '';
+    note.textContent = 'Preparing the file…';
+    try {
+      const r = await exportGlb({ onProgress(i, n) { note.textContent = i < 0 ? 'Writing the file…' : 'Preparing the motions: ' + i + ' / ' + n + '…'; } });
+      r.save(r.blob, r.name, root);
+      note.textContent = 'Saved ' + r.name + ' (' + (r.blob.size / 1048576).toFixed(1) + ' MB' + (r.motions ? ', ' + r.motions + ' motions' : '') +
+        '). In Blender: File > Import > glTF 2.0.';
+      status.dataset.exported = r.name;
+    } catch (err) {
+      if (!gone) { note.textContent = 'The file could not be made (' + (err && err.message ? err.message : err) + ').'; status.dataset.exported = 'error'; }
+    } finally { exporting = false; b.removeAttribute('aria-disabled'); b.textContent = 'Download for Blender (.glb)'; }
+  };
+
   function dispose() {
     if (gone) return;
     gone = true; showing++; motionTok++;
@@ -1041,7 +1102,7 @@ export function mountMonsterViewer(container, opts = {}) {
   if (opts.entries) setEntries(opts.entries);
   const api = {
     root, renderer, scene, camera,
-    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, setHd, setLook, dispose,
+    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, setHd, setLook, exportGlb, dispose,
     look() { return { n: +$('look').value || 0, names: info && info.looks ? info.looks.map((l) => l.name) : [] }; },
     hd() { return { on: $('hd').checked, shown: shownHd ? 'hd' : 'sd' }; },
     entry() { return entry; },

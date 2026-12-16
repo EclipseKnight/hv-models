@@ -7,6 +7,7 @@
 //   await v.showWeapon('melee', 567);               // weapon: melee|ranged, weapon id
 //   await v.showSet({ gender: 'f', head: 1, chest: 2, arms: 3, waist: 4, legs: 5, weapon: ['melee', 567] });
 //   v.setGender('f'); v.resetView(); v.dispose();
+//   const blob = await v.exportGlb({ name });       // what is on show as a .glb for Blender (export-glb.js, loaded then)
 //
 // Each show* resolves to { ok, message, files } (ok false: no model; message says why). Ids are the game's,
 // as on /equipment.html?slot=&id=. three.js r170 (MIT, vendor/three/LICENSE) is imported from ./vendor/.
@@ -208,6 +209,13 @@ export function createViewer(container, options = {}) {
       return Promise.resolve(null);
     },
     resetView: fit,
+    /** What is on show as one .glb Blender imports (textures as PNG, skin kept): Promise<Blob>; rejects with nothing on show. */
+    async exportGlb(opts = {}) {
+      const shown = root;
+      if (!shown) throw new Error('no model on show');
+      const { exportGlb } = await import('./export-glb.js?v=1');
+      return exportGlb(shown, { name: opts.name || shown.name });
+    },
     dispose() {
       request++;
       clear();

@@ -6,7 +6,7 @@
 // The main site's "Open on the models site" links (frontier.hunsterverse.net js/models.js) use these.
 // Names come from the main site's lists (best effort: GitHub Pages sends Access-Control-Allow-Origin: *); without
 // them the grid shows ids.
-import { createViewer, armourPath, weaponPath } from '../viewer/viewer.js?v=1';
+import { createViewer, armourPath, weaponPath } from '../viewer/viewer.js?v=2';
 
 const MAIN = 'https://frontier.hunsterverse.net/';
 const ARMOUR = ['head', 'chest', 'arms', 'waist', 'legs'];
@@ -54,6 +54,7 @@ function pressed(on) {
 }
 
 let showing = 0;
+let fileLabel = ''; // the download's name (without .glb) of what is on show
 async function show(push) {
   const token = ++showing;
   const kind = $('kind').value, g = viewer.gender, id = +$('id').value;
@@ -83,6 +84,10 @@ async function show(push) {
   history[push ? 'pushState' : 'replaceState'](null, '', '?' + q);
   if (token !== showing || r.message === 'superseded') return;
   $('mv-what').textContent = label + (kind === 'set' || weapon ? '' : ' · ' + (viewer.gender === 'f' ? 'female' : 'male'));
+  const gw = viewer.gender === 'f' ? 'female' : 'male';
+  fileLabel = kind === 'set' ? 'Set (' + gw + [...q].filter(([k]) => k !== 'slot' && k !== 'g').map(([k, v]) => ', ' + k + ' ' + v).join('') + ')'
+    : label + ' (' + kind + ' ' + id + (weapon ? '' : ', ' + gw) + ')';
+  $('export').disabled = !r.ok;
   document.title = (kind === 'set' ? 'A set' : label) + ' in 3D · Hunsterverse models';
   $('info').textContent = r.ok ? 'Drag to turn it, the mouse wheel or a pinch to zoom. File: ' + r.files.join(', ') +
     (r.message ? ' (not shown: ' + r.message + ')' : '') : label + ': no 3D model (' + r.message + ').';
@@ -108,6 +113,25 @@ $('go').onclick = () => show(true);
 $('m').onclick = () => { viewer.setGender('m'); show(); };
 $('f').onclick = () => { viewer.setGender('f'); show(); };
 $('reset').onclick = () => viewer.resetView();
+// Download for Blender: the model on show as a .glb (viewer/export-glb.js, loaded on the first press)
+let exporting = false; // the button keeps the focus while it works; a second press waits for it
+$('export').onclick = async () => {
+  const b = $('export'), note = $('export-note'), text = b.textContent;
+  if (exporting) return;
+  exporting = true;
+  b.setAttribute('aria-disabled', 'true'); b.textContent = 'Preparing…';
+  note.hidden = false; note.textContent = 'Preparing the file…';
+  try {
+    const [{ fileName, saveBlob }, blob] = await Promise.all([import('../viewer/export-glb.js?v=1'), viewer.exportGlb({ name: fileLabel })]);
+    const name = fileName(fileLabel);
+    saveBlob(blob, name);
+    note.textContent = 'Saved ' + name + ' (' + (blob.size / 1048576).toFixed(1) + ' MB). In Blender: File > Import > glTF 2.0.';
+    document.body.dataset.exported = name;
+  } catch (e) {
+    note.textContent = 'The file could not be made (' + (e && e.message ? e.message : e) + ').';
+    document.body.dataset.exported = 'error';
+  } finally { exporting = false; b.removeAttribute('aria-disabled'); b.textContent = text; }
+};
 window.addEventListener('popstate', load);
 window.viewer = viewer;
 

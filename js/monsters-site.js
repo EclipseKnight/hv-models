@@ -7,7 +7,7 @@
 //   manifest.json one level up>: only on a local server (localhost, 127.0.0.1), for tests.
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=7';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 

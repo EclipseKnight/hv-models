@@ -39,7 +39,7 @@
   }
 
   function load() {
-    if (!viewerModule) viewerModule = import(here + 'viewer.js').catch(function (e) { viewerModule = null; throw e; });
+    if (!viewerModule) viewerModule = import(here + 'viewer.js?v=2').catch(function (e) { viewerModule = null; throw e; });
     return viewerModule;
   }
 
@@ -75,6 +75,21 @@
       reset.type = 'button';
       reset.onclick = function () { v.resetView(); };
       bar.appendChild(reset);
+      var dl = el('button', null, 'Download for Blender (.glb)'), busy = false;
+      dl.type = 'button';
+      dl.title = 'The model on show as a .glb file: in Blender, File > Import > glTF 2.0';
+      dl.onclick = function () {   // export-glb.js loads on the first press
+        if (busy) return;
+        busy = true;
+        dl.textContent = 'Preparing…';
+        var name = spec.set ? 'Set' : spec.slot + ' ' + spec.id + (ARMOUR[spec.slot] ? ' ' + v.gender : '');
+        Promise.all([import(here + 'export-glb.js?v=1'), v.exportGlb({ name: name })]).then(function (r) {
+          r[0].saveBlob(r[1], r[0].fileName(name), panel);
+          msg.textContent = 'Saved ' + r[0].fileName(name) + '. In Blender: File > Import > glTF 2.0.';
+        }, function (e) { msg.textContent = 'The file could not be made (' + e.message + ').'; })
+          .then(function () { busy = false; dl.textContent = 'Download for Blender (.glb)'; });
+      };
+      bar.appendChild(dl);
       var close = el('button', 'hvm-close', 'Close');
       close.type = 'button';
       bar.appendChild(close);

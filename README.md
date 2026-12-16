@@ -27,8 +27,8 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `thumb/monster/<key>.webp` | a picture of each monster model |
 | `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
 | `monsters.html`, `js/monsters-site.js` | the monster page: the viewer, its address, list with pictures |
-| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, ground, layers, hd, hdBase, compact, idPrefix, onChange})`. Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
-| `viewer/` | the viewer: `viewer.js` (ES module), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
+| `js/monster-viewer.js`, `css/monster-viewer.css` | the monster viewer (ES module): hit parts, hitzone values, heat map, capsules, motions and all their controls, built by `mountMonsterViewer(container, {entries, key, quest, state, motion, heat, boxes, ground, layers, hd, hdBase, compact, idPrefix, onChange})`; its "Download for Blender (.glb)" button (API `exportGlb()`) saves the model on show with every motion (see "Download for Blender"). Used by `monsters.html` and imported cross-origin by the main site's 3D window (frontier.hunsterverse.net `js/models.js`, `?v=` there); every file it loads is an absolute URL from its own `import.meta.url`, and it links its css itself unless the page has `link[data-mm-css]`. Bump its `?v=` in `js/monsters-site.js` and on the main site together |
+| `viewer/` | the viewer: `viewer.js` (ES module), `export-glb.js` ("Download for Blender": the model on show as a plain .glb, loaded on the first press), `hv-models.js` (lazy "View in 3D" button for the main site), `demo.html`, vendored three.js |
 | `index.html` | the browser: the viewer, and a picture grid by slot (`js/models-site.js`) |
 | `css/site.css`, `assets/` | the main site's look, copied (not linked) from frontier.hunsterverse.net `css/styles.css` (theme, site bar, footer, panels, buttons, forms, chips), its logo and tab icon; copy again when its look changes |
 | `css/models.css` | this site's own parts |
@@ -153,6 +153,36 @@ about 11 minutes for all with 2 workers), pictures by `render_thumbs.py --only m
 links from other pages can put it in the hash: `monsters.html#em011&motion=12`. The other client files (`_b`, `_c`, `_d` looks,
 Raviente stage copies, 108 files, about 65 MB more) and the HD packs are not shown (`not_shown` in the manifest).
 
+## Download for Blender
+
+Every viewer (index.html, monsters.html, and the main site's 3D windows, which use the same modules) has a
+"Download for Blender (.glb)" button: the model on show as one self-contained `.glb` that Blender's glTF importer
+(File > Import > glTF 2.0) reads as it is. `viewer/export-glb.js` makes it with three.js r170's `GLTFExporter`
+(`vendor/three/addons/exporters/`); both load only when the button is pressed (about 22 KB gzipped).
+
+- What is on show: SD or High Grade as ticked, the Look's pieces (hidden ones left out), glow layers as ticked; for
+  armour and weapons the piece, weapon or set (the set's weapon standing beside the hunter as in the viewer).
+- Plain glTF: float vertices (the files' meshopt packing and quantization undone), the texture transform baked into
+  the UVs, every texture a PNG (the HD WebP ones re-encoded), the HD normal map and the specular mask
+  (`KHR_materials_specular`, which Blender reads). A skinned mesh's vertices are put in model space and its inverse
+  bind matrices made true inverses of the bones' still pose (the files fold the unpacking scale into them, which
+  Blender would take for bones 1000 times too long); the skinning is the same.
+- Left out: the hit-part numbers in `COLOR_0`, the viewer's tint, capsules, the ground, lights, userData and empty
+  helper nodes. Mesh names are the material names (`body/mat5`), bones keep theirs.
+- Monsters: every motion of the entry as an animation, one Blender action each (`motion 012`, the idle loop
+  `motion 001 idle`), the bones in the still pose. Each motion is sampled at 30 fps as in the viewer, then a key
+  the straight line between its neighbours gives back within 0.001 (quaternion components, about 0.1 degree;
+  metres for positions) is dropped: the animations 55-80% smaller (Rathalos 11.7 to 5.2 MB, Raviente 46.5 to 10.2 MB),
+  nothing you can see. Building the clips yields to the page
+  every 30 ms.
+- File name: `<English name> (<key>)[ HG].glb`, `<piece name> (head 29, male).glb`, `Set (female, head 29, ...).glb`;
+  safe characters only.
+
+Sizes (16 Dec 2026): Rathalos 8.1 MB (97 motions; High Grade 14.4 MB), Taikun Zamuza 12.5 MB (124 motions; HG 23.4 MB),
+Duremudira (2nd) 14.1 MB (77), Raviente 18.1 MB (51; HG 122 MB, of which 107 MB are its 57 HD textures as PNG); an
+armour piece or weapon 0.06-0.1 MB, a set about 0.5 MB. The Khronos glTF validator reports 0 errors and 0 warnings
+on them; Blender 4.2 imports them (one armature, one action per motion, the textures, normal maps).
+
 ## CORS
 
 GitHub Pages answers every request with `Access-Control-Allow-Origin: *` (checked on frontier.hunsterverse.net's
@@ -172,7 +202,7 @@ CORS header makes that work).
 - `?slot=melee|ranged&id=<weapon id>`: one weapon;
 - `?slot=set&head=&chest=&arms=&waist=&legs=&melee=<id>|ranged=<id>&g=m|f`: a whole set (any part may be left out).
 
-The main site (`js/models.js` there) loads `viewer/viewer.js?v=1` from this site on a visitor's first "View in 3D"
+The main site (`js/models.js` there) loads `viewer/viewer.js?v=2` from this site on a visitor's first "View in 3D"
 and the manifests and pictures from here; its address of this site is one constant (`BASE`), for the move to
 models.hunsterverse.net. Keep `viewer.js`'s `createViewer` API and the manifests' format, or bump `?v=` on both sides.
 

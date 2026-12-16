@@ -60,10 +60,12 @@
       <span class="mv-buttons">
         <span class="mv-genders" id="genders" role="group" aria-label="Hunter"><button type="button" class="ghost-btn small" id="m" aria-pressed="true">Male</button><button type="button" class="ghost-btn small" id="f" aria-pressed="false">Female</button></span>
         <button type="button" class="ghost-btn small" id="reset">Reset view</button>
+        <button type="button" class="ghost-btn small" id="export" title="The model on show as a .glb file: in Blender, File > Import > glTF 2.0">Download for Blender (.glb)</button>
       </span>
     </div>
     <div class="mv-stage-box"><div id="stage" class="mv-stage"></div></div>
     <p id="info" class="note-text mv-info" role="status">Loading…</p>
+    <p id="export-note" class="note-text mv-info" role="status" hidden></p>
   </section>
 
   <section class="panel mv-browse" aria-labelledby="mv-browse-h">
@@ -86,6 +88,6 @@
       game assets © CAPCOM CO., LTD., shown for the Hunsterverse community; three.js is MIT-licensed.</p>
   </div>
 </footer>
-<script type="module" src="js/models-site.js?v=1"></script>
+<script type="module" src="js/models-site.js?v=2"></script>
 </body>
 </html>
