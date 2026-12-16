@@ -6,9 +6,9 @@
  "size": 256,
  "quality": 80,
  "render_version": 1,
- "glb_files": 21765,
- "pictures": 21765,
- "bytes": 165995310,
+ "glb_files": 21752,
+ "pictures": 21752,
+ "bytes": 165898704,
  "pending": 0,
  "by_kind": {
   "Bow": {
@@ -88,8 +88,8 @@
    "bytes": 29050922
   },
   "monster": {
-   "pictures": 195,
-   "bytes": 1492732
+   "pictures": 182,
+   "bytes": 1396126
   }
  },
  "rules": {

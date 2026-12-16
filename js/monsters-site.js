@@ -2,11 +2,12 @@
 // 3D window imports), the address, and the list with pictures.
 //
 // Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&hd=1&part=<n>&motion=<id or idle>
+//          &look=<n> (the game's looks by phase, an entry that has them)
 //   hd=1 / hd=0: HD on / off (without it: as the box was last left). hdbase=<url of a folder of HD <key>.glb, with
 //   manifest.json one level up>: only on a local server (localhost, 127.0.0.1), for tests.
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=5';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -73,12 +74,12 @@ window.ready = loadManifest().then(async (man) => {
   list = man.monsters.slice().sort((a, b) => a.name.localeCompare(b.name) || a.form.localeCompare(b.form));
   viewer.setEntries(list);
   renderBrowse();
-  return viewer.show(q0.get('m') || 'em011', { cls: q0.get('class'), state: q0.get('state'), part: q0.get('part'), motion: q0.get('motion') });
+  return viewer.show(q0.get('m') || 'em011', { cls: q0.get('class'), state: q0.get('state'), part: q0.get('part'), motion: q0.get('motion'), look: q0.get('look') });
 }).catch((e) => { viewer.info('The monster list could not be loaded (' + e.message + ').'); return false; });
 
 window.addEventListener('hashchange', () => { // a link to another monster or motion on this page
   const q = linkParams();
-  if (q.get('m') && list.length) viewer.show(q.get('m'), { motion: q.get('motion') });
+  if (q.get('m') && list.length) viewer.show(q.get('m'), { motion: q.get('motion'), look: q.get('look') });
 });
 
 // for the screenshot and picture scripts: show, hoverAt, partPoint, setAnimate, setMotion, motions, current,

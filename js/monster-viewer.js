@@ -6,8 +6,8 @@
 //
 // It builds its own controls in a <div class="mmv"> appended to container: the stage (orbit, hover / tap a part:
 // its hitzone card; a ground grid at the standing level), zoom - / +, Reset view, the Motion bar (every motion of the
-// model, Play / Pause, Loop, Follow, speed, frame scrubber), the entry picker (Monster or Form), Quest, State, Colour
-// by (heat map), Show hit capsules, Show ground, Show glow layers, HD, the parts list.
+// model, Play / Pause, Loop, Follow, speed, frame scrubber), the entry picker (Monster or Form), Quest, State, Look (the
+// game's phases: Taikun Zamuza's shell stages, ...; only for an entry with looks), Colour by (heat map), Show hit capsules, Show ground, Show glow layers, HD, the parts list.
 // Styles: css/monster-viewer.css beside it (linked once by this module unless the page has link[data-mm-css]).
 // Every file is fetched by an absolute URL made from this module's own URL (import.meta.url): the models site's
 // manifest, monster/<key>.json and .glb, three.js beside it; the motions from their own Pages site (MOTIONS).
@@ -283,6 +283,7 @@ function markup(P, o) {
       <label class="mv-field mm-pick"><span class="search-label">${esc(o.pickLabel)}</span><select id="${P}mon" aria-label="${esc(o.pickLabel)}"></select></label>
       <label class="mv-field"><span class="search-label">Quest</span><select id="${P}cls"></select></label>
       <label class="mv-field"><span class="search-label">State</span><select id="${P}state"></select></label>
+      <label class="mv-field mm-wide" id="${P}look-row" title="What the game draws in each phase of the fight (the parts of the model it shows or hides)" hidden><span class="search-label">Look</span><select id="${P}look"></select></label>
       <label class="mv-field"><span class="search-label">Colour by</span><select id="${P}heat"><option value="">Nothing</option></select></label>
       <label class="mm-check"><input type="checkbox" id="${P}boxes"> Show hit capsules</label>
       <label class="mm-check" title="The level the monster stands on: moves that dig in go below it"><input type="checkbox" id="${P}ground" checked> Show ground</label>
@@ -297,14 +298,14 @@ function markup(P, o) {
 <p id="${P}info" class="note-text mv-info" role="status">Loading…</p>`;
 }
 const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', 'layers', 'layers-row', 'hd', 'hd-note', 'motion', 'play', 'loop', 'follow', 'speed', 'scrub', 'frame', 'motion-note', 'm-name', 'm-sub',
-  'mon', 'cls', 'state', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
+  'mon', 'cls', 'state', 'look', 'look-row', 'heat', 'boxes', 'card', 'parts', 'm-note', 'info'];
 
 /**
  * Builds the viewer in container (appended: a <div class="mmv">) and returns its API.
  * opts:
  *   entries      manifest entries (manifest/monsters.json monsters[]) the picker offers; or later: setEntries(list)
- *   key          an entry to show at once (then quest, state, part, motion: its quest class, state, pinned part,
- *                motion '' | 'idle' | id); without it, call show(key, keep) yourself
+ *   key          an entry to show at once (then quest, state, part, motion, look: its quest class, state, pinned
+ *                part, motion '' | 'idle' | id, look number); without it, call show(key, keep) yourself
  *   heat, boxes  Colour by column ('cut' … 'stun', '' = nothing) and Show hit capsules at the start
  *   ground       Show ground at the start (default true)
  *   layers       Show glow layers at the start (default true; the box shows only for a model that has them)
@@ -318,11 +319,13 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  *                ('hd' or 'sd': the files on show) tell scripts the state (default the viewer's own root)
  *   dir          the camera's direction at the start, [x, y, z] or 'x,y,z'
  *   onChange(params)  called when what is on show changes: params = URLSearchParams m, class, state, heat, boxes,
- *                ground, layers (0 when off), hd (1 when on), part, motion as the models site's address takes them
+ *                ground, layers (0 when off), hd (1 when on), part, motion, look (when not the first) as the models
+ *                site's address takes them
  *                (monsters.html?<params>)
  * API: show(key, keep) -> Promise<bool>, setMotion(value) -> Promise<bool>, setAnimate(on), params(), entry(),
  *   motions(), current(), stepAnimation(t), hoverAt(x, y), partPoint(g), bones(), bounds(), view(dir), resetView(), zoom(f),
- *   setEntries(list), info(text), setHd(on) -> Promise<bool>, hd() -> {on, shown: 'hd' | 'sd'}, dispose(); root,
+ *   setEntries(list), info(text), setHd(on) -> Promise<bool>, hd() -> {on, shown: 'hd' | 'sd'}, setLook(n), look() ->
+ *   {n, names: [the entry's looks]} (the game's looks by phase: the JSON's looks, hvmhfz_re part 398), dispose(); root,
  *   renderer, scene, camera, ready (Promise of the first show).
  */
 export function mountMonsterViewer(container, opts = {}) {
@@ -667,6 +670,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if ($('hd').checked) q.set('hd', '1');
     if (pinned >= 0) q.set('part', pinned);
     if (cur) q.set('motion', cur.value);
+    if (+$('look').value) q.set('look', $('look').value);
     return q;
   }
   function changed() { if (entry && !gone) onChange(params()); }
@@ -728,6 +732,8 @@ export function mountMonsterViewer(container, opts = {}) {
       o.material.vertexColors = false;
       o.material.metalness = 0; o.material.roughness = Math.max(o.material.roughness, 0.75);
       o.userData.layer = gameBlend(o.material); // a glow layer: drawn as the game blends it, never tinted
+      const slot = /\/m(\d+)s(\d+)$/.exec(o.material.name || ''); // a slot the game shows or hides by phase (looks)
+      o.userData.slot = slot ? slot[1] + '.' + slot[2] : null;
       if (!o.userData.layer) addTint(o.material);
       o.geometry.setAttribute('hlc', new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 4), 4));
       o.frustumCulled = false;
@@ -735,7 +741,11 @@ export function mountMonsterViewer(container, opts = {}) {
     });
     scene.add(root3);
     $('layers-row').hidden = !meshes.some((m) => m.userData.layer);
-    showLayers();
+    const looks = info.looks || [];
+    $('look').innerHTML = looks.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join('');
+    $('look').value = String(Math.max(0, Math.min(+((keep && keep.look) || 0) || 0, looks.length - 1)));
+    $('look-row').hidden = looks.length < 2;
+    showMeshes();
     root3.updateMatrixWorld(true);
     bones.clear();
     root3.traverse((o) => { const m = /bone(\d+)$/.exec(o.name); if (o.isBone && m) bones.set(+m[1], [o, o.matrixWorld.clone()]); });
@@ -791,7 +801,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if (!entry) { changed(); return true; }
     if (!on) $('hd-note').textContent = '';
     if (on === shownHd) { changed(); return true; } // off, or an entry with no HD file switched off: nothing to load
-    const keep = { cls: $('cls').value, state: $('state').value, part: pinned >= 0 ? pinned : null,
+    const keep = { cls: $('cls').value, state: $('state').value, look: $('look').value, part: pinned >= 0 ? pinned : null,
       motion: cur ? cur.value : null, time: act ? act.time : null, paused: act ? act.paused : false,
       view: { pos: camera.position.clone(), target: controls.target.clone() } };
     return show(entry.key, keep);
@@ -955,8 +965,21 @@ export function mountMonsterViewer(container, opts = {}) {
   ground.visible = $('ground').checked;
   $('ground').onchange = () => { ground.visible = $('ground').checked; changed(); };
   $('layers').checked = opts.layers !== false;
-  const showLayers = () => { for (const m of meshes) if (m.userData.layer) m.visible = $('layers').checked; };
-  $('layers').onchange = () => { showLayers(); changed(); };
+  // a mesh shows unless it is a glow layer with the box off or a slot the look picked hides
+  function showMeshes() {
+    const l = info && info.looks && info.looks[+$('look').value];
+    const hide = new Set(l ? l.hide.map((p) => p[0] + '.' + p[1]) : []);
+    for (const m of meshes) m.visible = (!m.userData.layer || $('layers').checked) && !hide.has(m.userData.slot);
+  }
+  function setLook(n) {
+    const k = info && info.looks ? info.looks.length : 0;
+    $('look').value = String(Math.max(0, Math.min(+n || 0, k - 1)));
+    showMeshes();
+    if (mouse) hoverAt(mouse);
+    changed();
+  }
+  $('layers').onchange = () => { showMeshes(); changed(); };
+  $('look').onchange = () => setLook($('look').value);
   $('hd').checked = opts.hd != null ? !!opts.hd : storedHd();
   $('hd').onchange = () => setHd($('hd').checked);
   $('motion').onchange = () => setMotion($('motion').value);
@@ -1018,7 +1041,8 @@ export function mountMonsterViewer(container, opts = {}) {
   if (opts.entries) setEntries(opts.entries);
   const api = {
     root, renderer, scene, camera,
-    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, setHd, dispose,
+    show, setEntries, setMotion, setAnimate, params, resetView, zoom, setFull, setHd, setLook, dispose,
+    look() { return { n: +$('look').value || 0, names: info && info.looks ? info.looks.map((l) => l.name) : [] }; },
     hd() { return { on: $('hd').checked, shown: shownHd ? 'hd' : 'sd' }; },
     entry() { return entry; },
     info(text) { $('info').textContent = text; },
@@ -1064,6 +1088,6 @@ export function mountMonsterViewer(container, opts = {}) {
     bounds() { return new THREE.Box3().setFromObject(root3, true).getSize(new THREE.Vector3()).length(); }, // m, diagonal
     view(dir) { const d = new THREE.Vector3(...dir).normalize(); const r = camera.position.distanceTo(controls.target); camera.position.copy(controls.target).addScaledVector(d, r); controls.update(); },
   };
-  api.ready = opts.key && list.length ? show(opts.key, { cls: opts.quest, state: opts.state, part: opts.part, motion: opts.motion }) : Promise.resolve(false);
+  api.ready = opts.key && list.length ? show(opts.key, { cls: opts.quest, state: opts.state, part: opts.part, motion: opts.motion, look: opts.look }) : Promise.resolve(false);
   return api;
 }

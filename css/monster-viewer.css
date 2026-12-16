@@ -35,6 +35,7 @@
 .mm-sub{margin:4px 0 12px;color:var(--ink-soft);font-size:.82rem;overflow-wrap:anywhere}
 .mm-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}
 .mm-controls .mv-field:first-child{grid-column:1/-1}
+.mm-controls .mm-wide{grid-column:1/-1}
 .mm-controls select{max-width:none;width:100%}
 .mm-check{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;color:var(--ink)}
 .mm-check input{width:20px;height:20px}
