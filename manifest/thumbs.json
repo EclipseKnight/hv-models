@@ -1,5 +1,5 @@
 {
- "_about": "Pictures of the models, written by hvmhfz_re tools/models/render_thumbs.py. One square WebP with a transparent background per glb file: the picture of <glb path> is 'thumb/' + <glb path> with '.glb' replaced by '.webp' (armour/m/head/21.glb -> thumb/armour/m/head/21.webp). Item -> picture: resolve the item to its glb path with manifest/armour-<slot>.json or manifest/weapon.json, including their 'alias' map (aliases have no picture of their own), then take that path's picture. 'rules' gives the camera rule of each kind (armour/<slot> or weapon class); 'failed' and 'pending' glb paths have no picture.",
+ "_about": "Pictures of the models, written by hvmhfz_re tools/models/render_thumbs.py. One square WebP with a transparent background per glb file: the picture of <glb path> is 'thumb/' + <glb path> with '.glb' replaced by '.webp' (armour/m/head/21.glb -> thumb/armour/m/head/21.webp). Item -> picture: resolve the item to its glb path with manifest/armour-<slot>.json or manifest/weapon.json, including their 'alias' map (aliases have no picture of their own), then take that path's picture. 'rules' gives the camera rule of each kind (armour/<slot> or weapon class); a monster stands in frame idle_frame of its idle_motion (manifest/monsters.json); 'failed' and 'pending' glb paths have no picture.",
  "path": "thumb/{glb path without .glb}.webp",
  "format": "webp",
  "alpha": true,
@@ -8,7 +8,7 @@
  "render_version": 1,
  "glb_files": 21752,
  "pictures": 21752,
- "bytes": 165898704,
+ "bytes": 166143076,
  "pending": 0,
  "by_kind": {
   "Bow": {
@@ -89,7 +89,7 @@
   },
   "monster": {
    "pictures": 182,
-   "bytes": 1396126
+   "bytes": 1640498
   }
  },
  "rules": {

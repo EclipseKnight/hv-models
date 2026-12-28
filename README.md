@@ -11,6 +11,8 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 `viewer/` is the Hunsterverse project's; three.js (`viewer/vendor/three/`) is MIT-licensed
 (`viewer/vendor/three/LICENSE`).
 
+`NODE_PATH=<folder with playwright> node dev/check-monsters.js` checks the monster page (what it opens with, links, reduced motion).
+
 ## Layout
 
 | Path | What |
@@ -23,7 +25,7 @@ shown for the Hunsterverse community; they are not covered by any licence of thi
 | `thumb/armour/m/<slot>/<model>.webp`, `thumb/armour/f/<slot>/<model>.webp`, `thumb/weapon/<name>.webp` | a picture of each model file: 256 x 256 WebP, transparent background (see "Pictures") |
 | `manifest/thumbs.json` | picture size, format, the camera rule of each kind, counts, failures |
 | `monster/<key>.glb`, `monster/<key>.json` | one monster model with its hit parts (see "Monsters"); key `em011` = monster id 11, `em011_e` = its Zenith form |
-| `manifest/monsters.json` | the monster list: key, id, form, names, hit parts, idle loop, notes; and the client files not shown |
+| `manifest/monsters.json` | the monster list: key, id, form, names, hit parts, idle loop (`idle_motion`, `idle_from`, `idle_frame`), notes; and the client files not shown |
 | `thumb/monster/<key>.webp` | a picture of each monster model |
 | `manifest/motions.json` (the motion files themselves are on https://eclipseknight.github.io/hv-models-motions/ , repo hv-models-motions) | every motion of each monster model (see "Monsters"): the list of an entry, and the game's keyframes it plays from (gzip; entries with the same motion bank share one file) |
 | `monsters.html`, `js/monsters-site.js` | the monster page: the viewer, its address, list with pictures |
@@ -98,6 +100,10 @@ Aliases have none of their own: resolve an item through its manifest and `alias`
 that path's picture. 256 x 256 WebP (quality 80) with a transparent background, made for a dark page; show it at
 96-128 CSS px in lists and 256 px on an item page. 21,570 pictures, 164.5 MB.
 
+Monsters stand in a frame of their idle loop (`idle_motion` and `idle_frame` of `manifest/monsters.json`, picked by eye in
+hvmhfz_re's `tools/models/idle_picks.py`), framed on that pose. When they are drawn again raise `PICTURES` in
+`js/monsters-site.js` and the website's number (its `dev/make-og.py` says where), or browsers keep the old ones.
+
 Angles: armour pieces alone from the front three-quarter (32 degrees to the side, 12 from above; arms hang down,
 both shown), weapons diagonal with the tip to the top right (bowguns from the side, bows facing, tonfas as a
 pair), each framed to fill the picture with a small margin. Drawn by hvmhfz_re's `tools/models/render_thumbs.py`
@@ -127,7 +133,8 @@ view zoom; the wheel over the viewer never scrolls the page behind it.
 
 **Motions** (hvmhfz_re part 392): the Motion bar under the viewer lists every motion of the monster from the game's
 own motion files (13,474 for 194 of the 195 entries of part 392; numbered as in the game, their names are not known): the
-still pose first, then the idle loop, then "Motion N (length, loop, partial)"; Play/Pause, Loop, Follow (the camera
+still pose first, then the idle loop, which plays when a monster opens (its picture's pose standing still for a
+visitor who asked for reduced motion; the still pose when the motion file does not load), then "Motion N (length, loop, partial)"; Play/Pause, Loop, Follow (the camera
 moves with the monster), speed 0.25x-2x and a frame scrubber; hover and the capsules follow the moving pose.
 `motion/<key>.json` (the list: `file`, `idle`, `motions` [[id, frames, flags 1 loop 2 partial 4 idle 8 float keys,
 bones driven]]) loads with the model, `motion/<file>.bin` (the game's keyframes, gzip, 96.7 MB in all) only when a
@@ -148,7 +155,7 @@ off); `monster/<key>.json` holds `groups` (parts: hitzone row, break part, names
 `layers` (only where there are any: mesh, blend, vertices).
 Built by hvmhfz_re's `tools/models/build_monsters.py --out DIR` (incremental, `.monster-state.json` git-ignored;
 about 11 minutes for all with 2 workers), pictures by `render_thumbs.py --only monster`. Address:
-`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2&motion=12` (`motion=idle` for the idle loop;
+`monsters.html?m=em011&class=7&state=0&heat=cut&boxes=1&part=2&motion=12` (without `motion=` the idle loop plays, `motion=still` is the still pose;
 `ground=0`, `layers=0` turn those off);
 links from other pages can put it in the hash: `monsters.html#em011&motion=12`. The other client files (`_b`, `_c`, `_d` looks,
 Raviente stage copies, 108 files, about 65 MB more) and the HD packs are not shown (`not_shown` in the manifest).

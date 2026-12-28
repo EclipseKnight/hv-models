@@ -18,7 +18,9 @@
 // values and the capsules. Hover (mouse) or tap (touch) a part or a list row to light it up and read its values.
 // Motions (hvmhfz_re tools/models/build_motions.py, part 392): motion/<key>.json lists an entry's motions and names
 // the motion/<file>.bin with the game's keyframes (gzip); the .bin is fetched only when a motion is picked and each
-// motion becomes a three.js clip (sampled at 30 fps, as the game) only then. The idle loop in the glb plays without it.
+// motion becomes a three.js clip (sampled at 30 fps, as the game) only then. A monster opens standing in its idle loop:
+// the manifest entry's idle_motion (picked in hvmhfz_re tools/models/idle_picks.py; its picture is frame idle_frame of
+// the same motion). Where the glb's own animation is that motion it plays without the .bin.
 // HD (hvmhfz_re part 397): the same entries from the game's HD packs (2x the vertices, 512 px textures as WebP, the
 // normal map and specular mask of every material) on their own Pages site (HD_BASE, manifest.json there lists the keys);
 // an entry without an HD file shows its SD file. Same skeleton node numbers, so the same motion files and capsules.
@@ -49,6 +51,9 @@ function hdKeys(base) {
 function storedHd() { try { return localStorage.getItem(HD_STORE) !== '0'; } catch (e) { return true; } }
 const FPS = 30, ROT = 2 * Math.PI / 16384, POS = 1 / 16, SCALE = 0.01; // the game's units (hvmhfz_re motion.py; rotation 2 pi / 16384 since part 393, the DLL's own)
 const F_LOOP = 1, F_PARTIAL = 2, LINEAR = 16, FINE = 32;
+const STILL = 'still'; // motion=still in an address: the model as stored (without motion= the idle loop plays)
+const BANK_WAIT = 8000; // ms a model waits for its motion file before it shows in the still pose (the motion starts when it comes)
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EXPORT_MOTIONS = 'all'; // Download for Blender: every motion of the model as an action
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -184,6 +189,25 @@ function makeClip(m) {
 
 function clipFor(m, bones, pose) { bindWorld = bones; rest = pose; return makeClip(m); }
 
+// The idle loop from a motion: from frame `from` on (the manifest's idle_from: the fish first settle into their
+// stance), and a motion that ends in another pose than it starts eased into its first over the last EASE frames, so
+// it goes round without a jump. The clip's tracks hold one sample per frame.
+const EASE = 15;
+function idleClip(clip, from, loops) {
+  const a = new THREE.Quaternion(), b = new THREE.Quaternion();
+  const tracks = clip.tracks.map((tr) => {
+    const size = tr.getValueSize(), times = tr.times.slice(0, tr.times.length - from), v = tr.values.slice(from * size);
+    const n = times.length, ease = loops || from ? 0 : Math.min(EASE, n - 1); // from: the loop's ends are the same pose
+    for (let i = n - ease; i < n; i++) {
+      const t = THREE.MathUtils.smoothstep(i, n - 1 - ease, n - 1), at = i * size;
+      if (size === 4) a.fromArray(v, at).slerp(b.fromArray(v, 0), t).toArray(v, at);
+      else for (let k = 0; k < size; k++) v[at + k] += (v[k] - v[at + k]) * t;
+    }
+    return new tr.constructor(tr.name, times, v);
+  });
+  return new THREE.AnimationClip(clip.name, clip.duration - from / FPS, tracks);
+}
+
 function heatColour(v, col) { // 0 blue (resists) -> orange -> red (weak)
   const t = Math.max(0, Math.min(1, v / TOP[col]));
   return new THREE.Color().setHSL((1 - t) * 0.62, 0.85, 0.5);
@@ -308,7 +332,9 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  * opts:
  *   entries      manifest entries (manifest/monsters.json monsters[]) the picker offers; or later: setEntries(list)
  *   key          an entry to show at once (then quest, state, part, motion, look: its quest class, state, pinned
- *                part, motion '' | 'idle' | id, look number); without it, call show(key, keep) yourself
+ *                part, motion 'idle' | '' or 'still' (the still pose) | id, look number; no motion = the idle loop, or
+ *                its picture's frame standing still for a visitor who asked for reduced motion); without it, call
+ *                show(key, keep) yourself
  *   heat, boxes  Colour by column ('cut' … 'stun', '' = nothing) and Show hit capsules at the start
  *   ground       Show ground at the start (default true)
  *   layers       Show glow layers at the start (default true; the box shows only for a model that has them)
@@ -322,7 +348,7 @@ const IDS = ['stage', 'tip', 'reset', 'full', 'zoom-in', 'zoom-out', 'ground', '
  *                ('hd' or 'sd': the files on show) tell scripts the state (default the viewer's own root)
  *   dir          the camera's direction at the start, [x, y, z] or 'x,y,z'
  *   onChange(params)  called when what is on show changes: params = URLSearchParams m, class, state, heat, boxes,
- *                ground, layers (0 when off), hd (1 when on), part, motion, look (when not the first) as the models
+ *                ground, layers (0 when off), hd (0 when off), part, motion ('still' or an id; none = idle), look (when not the first) as the models
  *                site's address takes them
  *                (monsters.html?<params>)
  * API: show(key, keep) -> Promise<bool>, setMotion(value) -> Promise<bool>, setAnimate(on), params(), entry(),
@@ -414,8 +440,9 @@ export function mountMonsterViewer(container, opts = {}) {
   // ---- state -------------------------------------------------------------------------------------------------
   let list = [], entry = null, info = null, root3 = null, meshes = [], boxes = [], mixer = null, home = null;
   let hover = -1, pinned = -1, showing = 0, mouse = null, frameNo = 0, scrubbing = false, gone = false;
-  let glbIdle = null, motionList = null, act = null, cur = null, motionTok = 0, pose = [], followAt = null, shownHd = false;
+  let idleId = null, glbIdle = null, motionList = null, act = null, cur = null, motionTok = 0, pose = [], followAt = null, shownHd = false;
   // cur: the motion playing ({value: 'idle' or the id as a string, frames}) or null for the still pose
+  let still = false; // the visitor (or the address) chose the still pose; false with no cur = the motion could not load
   const bones = new Map(); // node id -> [bone, its model-space matrix in the still pose]
 
   const cls = () => info.by_class[$('cls').value];
@@ -524,12 +551,19 @@ export function mountMonsterViewer(container, opts = {}) {
   function centre() { root3.updateMatrixWorld(true); return new THREE.Box3().setFromObject(root3, true).getCenter(new THREE.Vector3()); }
 
   // ---- motions (the decoding is the block above) ---------------------------------------------------------------
+  // the id of a model's idle loop (null: none): the manifest's pick, else the one motion.py's rule found
+  function idleOf(e, doc, ml) {
+    return e.idle_motion != null ? e.idle_motion : ml && ml.idle != null ? ml.idle : doc.idle ? doc.idle.motion : null;
+  }
+  const bakedIdle = (id, e, doc, gltf) => id != null && !e.idle_from && !!doc.idle && doc.idle.motion === id && !!(gltf.animations && gltf.animations[0]);
+  const hasMotion = (ml, id) => !!ml && ml.motions.some((r) => r[0] === id);
+
   function motionsUi() {
-    const sel = $('motion'), idle = motionList ? motionList.idle : (info.idle ? info.idle.motion : null);
+    const sel = $('motion'), idle = idleId;
     const rowOf = (id) => motionList && motionList.motions.find((r) => r[0] === id);
     let h = '<option value="">Still pose</option>';
-    if (glbIdle || (motionList && motionList.idle != null)) {
-      const r = rowOf(idle), frames = r ? r[1] : info.idle.frames;
+    if (canIdle()) {
+      const r = rowOf(idle), frames = r ? r[1] - (entry.idle_from || 0) : info.idle.frames;
       h += `<option value="idle">Idle loop: motion ${idle} (${secs(frames)})</option>`;
     }
     if (motionList) h += '<optgroup label="All motions (' + motionList.motions.length + ')">' +
@@ -542,6 +576,8 @@ export function mountMonsterViewer(container, opts = {}) {
       ((motionList.not_shown.static || []).length ? ' Not shown: ' + motionList.not_shown.static.length + ' stored poses not decoded.' : '')
       : (glbIdle ? 'Only the idle loop: the list of motions could not be loaded.' : 'No motions for this model.');
   }
+
+  function canIdle() { return !!glbIdle || hasMotion(motionList, idleId); }
 
   function motionUiState() {
     const on = !!act;
@@ -607,27 +643,31 @@ export function mountMonsterViewer(container, opts = {}) {
     motionUiState();
   }
 
-  // value: '' (still pose), 'idle' or a motion id. Resolves true when it plays.
-  async function setMotion(value) {
-    value = value == null ? '' : String(value);
+  // value: '' or 'still' (still pose), 'idle' or a motion id. Resolves true when it plays. quiet: the opening idle loop,
+  // which nobody asked for by name: when its file does not load the still pose stays, without a word.
+  async function setMotion(value, quiet) {
+    value = value == null || value === STILL ? '' : String(value);
+    still = !value;
     if (!value) { stopMotion(); changed(); return true; }
     const tok = ++motionTok, key = entry.key;
     let clip, c;
     if (value === 'idle' && glbIdle) { clip = glbIdle; c = { value, frames: info.idle.frames }; }
     else {
       if (!motionList) return false;
-      const id = value === 'idle' ? motionList.idle : +value;
+      const id = value === 'idle' ? idleId : +value;
       const row = motionList.motions.find((r) => r[0] === id);
       if (!row) return false;
       status.dataset.motion = 'loading';
       $('frame').textContent = 'loading…';
       let m;
       try { m = (await bank(motionList.file)).get(id); } catch (e) {
-        if (tok === motionTok) { $('frame').textContent = 'could not load'; $('motion-note').textContent = 'The motion file could not be loaded (' + e.message + ').'; status.dataset.motion = 'error'; }
+        if (tok === motionTok && quiet) { $('frame').textContent = '–'; status.dataset.motion = ''; }
+        else if (tok === motionTok) { $('frame').textContent = 'could not load'; $('motion-note').textContent = 'The motion file could not be loaded (' + e.message + ').'; status.dataset.motion = 'error'; }
         return false;
       }
       if (tok !== motionTok || !entry || entry.key !== key || !m || gone) return false;
       clip = clipFor(m, bones, pose); c = { value, frames: m.frames };
+      if (value === 'idle') { const from = entry.idle_from || 0; clip = idleClip(clip, from, m.flags & F_LOOP); c.frames -= from; }
     }
     startClip(clip, c);
     status.dataset.motion = 'ok';
@@ -636,7 +676,7 @@ export function mountMonsterViewer(container, opts = {}) {
   }
 
   function playPause() {
-    if (!act) { setMotion(glbIdle || (motionList && motionList.idle != null) ? 'idle' : (motionList && motionList.motions[0] ? motionList.motions[0][0] : '')); return; }
+    if (!act) { setMotion(canIdle() ? 'idle' : (motionList && motionList.motions[0] ? motionList.motions[0][0] : '')); return; }
     if (act.paused && act.loop === THREE.LoopOnce && act.time >= act.getClip().duration - 1e-6) act.reset().play();
     else act.paused = !act.paused;
     motionUiState();
@@ -645,9 +685,9 @@ export function mountMonsterViewer(container, opts = {}) {
   // old name, kept for scripts: on = the idle loop, off = the still pose
   function setAnimate(on) { return on ? setMotion('idle') : setMotion(''); }
 
-  function fit() {
+  function fit(posed) { // posed: around the pose on show (each vertex as the bones move it), not the still one
     root3.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(root3);
+    const box = new THREE.Box3().setFromObject(root3, !!posed);
     const mid = box.getCenter(new THREE.Vector3());
     const r = box.getBoundingSphere(new THREE.Sphere()).radius;
     const half = Math.min(THREE.MathUtils.degToRad(camera.fov / 2),
@@ -674,7 +714,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if (!$('layers').checked && !$('layers-row').hidden) q.set('layers', '0');
     if (!$('hd').checked) q.set('hd', '0'); // High Grade is the default
     if (pinned >= 0) q.set('part', pinned);
-    if (cur) q.set('motion', cur.value);
+    if (still) q.set('motion', STILL); else if (cur && cur.value !== 'idle') q.set('motion', cur.value); // the idle loop is the default
     if (+$('look').value) q.set('look', $('look').value);
     return q;
   }
@@ -718,6 +758,16 @@ export function mountMonsterViewer(container, opts = {}) {
       return false;
     }
     if (token !== showing || gone) return false;
+    // what it opens with: the motion asked for, else the idle loop; its keyframes are here before the model shows, so it
+    // never flashes up in the still pose first
+    const idle = idleOf(e, doc, list_), baked = bakedIdle(idle, e, doc, gltf), asked = keep && keep.motion != null ? String(keep.motion) : null;
+    let opens = asked === STILL ? '' : asked != null ? asked : 'idle';
+    if (opens && opens !== 'idle' && !hasMotion(list_, +opens)) opens = 'idle'; // no such motion on this model
+    let late = false;
+    if (opens && !(opens === 'idle' && baked) && list_ && list_.file) {
+      await Promise.race([bank(list_.file).catch(() => null), new Promise((r) => setTimeout(r, BANK_WAIT)).then(() => { late = true; })]);
+      if (token !== showing || gone) return false;
+    }
     if (root3) { scene.remove(root3); disposeModel(root3); }
     if (mixer) mixer.stopAllAction();
     ++motionTok;
@@ -755,7 +805,8 @@ export function mountMonsterViewer(container, opts = {}) {
     bones.clear();
     root3.traverse((o) => { const m = /bone(\d+)$/.exec(o.name); if (o.isBone && m) bones.set(+m[1], [o, o.matrixWorld.clone()]); });
     pose = [...bones.values()].map(([b]) => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
-    glbIdle = (gltf.animations && gltf.animations[0]) || null;
+    idleId = idle; still = false;
+    glbIdle = baked ? gltf.animations[0] : null;
     mixer = new THREE.AnimationMixer(root3);
     mixer.timeScale = +$('speed').value;
     mixer.addEventListener('finished', () => motionUiState());
@@ -776,8 +827,8 @@ export function mountMonsterViewer(container, opts = {}) {
       (e.page && !opts.compact ? ` · <a href="${MAIN}monster.html?m=${encodeURIComponent(e.page)}">drops and data</a>` : '');
     $('m-note').textContent = (info.groups.length ? 'Parts: the game\'s hit capsules (' + (info.list || '') + '), grouped by hitzone row and break part; part names are community labels where known. ' : '') +
       (e.note ? e.note + ' ' : '') + (hd ? 'High Grade: the game\'s HD model, with its normal and specular maps. ' : '') + 'Still pose: the model as stored. Motions: the game\'s own keyframes; the capsules ' +
-      'follow their bones while one plays' + (glbIdle || (motionList && motionList.idle != null) ? '; the idle loop is the ' +
-        'standing loop picked by rule (the game\'s own idle id was not traced).' : '.');
+      'follow their bones while one plays' + (canIdle() ? '; the idle loop is the ' +
+        'standing loop picked from them by eye (the game\'s own idle id was not traced).' : '.');
     $('info').textContent = 'Drag to turn it, the mouse wheel or a pinch to zoom; click it, then W A S D or the arrow keys move, Q / E turn, R / F up and down, Shift faster. ' + (info.groups.length ?
       info.groups.filter((g) => g.vertices).length + ' hit parts.' : 'No hit parts for this model.');
     motionsUi();
@@ -786,7 +837,18 @@ export function mountMonsterViewer(container, opts = {}) {
     drawBoxes();
     paint();
     changed();
-    if (keep && keep.motion) await setMotion(keep.motion); // a link to a motion: ready once it plays
+    const begin = async () => {
+      if (!opens) return setMotion('');
+      if (!await setMotion(opens, asked !== opens) || opens !== 'idle' || token !== showing || gone) return false;
+      if (asked == null && calm()) { // reduced motion: the pose of its picture, standing still until Play
+        act.paused = true; act.time = Math.min(((e.idle_frame || 0) - (e.idle_from || 0)) / FPS, act.getClip().duration); mixer.update(0);
+        followAt = null; motionUiState(); frameUi();
+      }
+      if (!view) fit(true); // the camera frames the monster as it stands
+      return true;
+    };
+    if (late) begin(); // a slow line: the still pose now, the motion when its file is here
+    else await begin(); // ready once it plays
     if (token !== showing || gone) return false;
     if (act && keep && keep.time != null) { // the same frame, playing or paused, after switching HD
       act.time = Math.min(keep.time, act.getClip().duration); act.paused = !!keep.paused; mixer.update(0);
@@ -796,6 +858,19 @@ export function mountMonsterViewer(container, opts = {}) {
     status.dataset.ready = 'ok';
     $('export').disabled = false;
     return true;
+  }
+
+  // what plays now, for show(): the still pose only when it was chosen, the motion at its frame, playing or paused
+  function playing() {
+    return { motion: cur ? cur.value : still ? STILL : null, time: act ? act.time : null, paused: act ? act.paused : false };
+  }
+
+  // the picker: another form of the same monster keeps what plays; another monster keeps the idle loop or the still
+  // pose (its other motions are other monsters' numbers)
+  function pickEntry(key) {
+    const to = list.find((x) => x.key === key), now = playing();
+    const same = !!to && !!entry && to.id === entry.id;
+    return show(key, same ? now : { motion: now.motion === STILL ? STILL : null });
   }
 
   // HD on or off: the entry again from the other files, keeping what is on show (quest, state, pinned part, the
@@ -808,7 +883,7 @@ export function mountMonsterViewer(container, opts = {}) {
     if (!on) $('hd-note').textContent = '';
     if (on === shownHd) { changed(); return true; } // off, or an entry with no HD file switched off: nothing to load
     const keep = { cls: $('cls').value, state: $('state').value, look: $('look').value, part: pinned >= 0 ? pinned : null,
-      motion: cur ? cur.value : null, time: act ? act.time : null, paused: act ? act.paused : false,
+      ...playing(),
       view: { pos: camera.position.clone(), target: controls.target.clone() } };
     return show(entry.key, keep);
   }
@@ -927,7 +1002,7 @@ export function mountMonsterViewer(container, opts = {}) {
   $('heat').innerHTML += COLS.map((c) => `<option value="${c}">${LABEL[c]}</option>`).join('');
   $('heat').value = COLS.includes(opts.heat) ? opts.heat : '';
   $('boxes').checked = !!opts.boxes;
-  $('mon').onchange = () => show($('mon').value);
+  $('mon').onchange = () => pickEntry($('mon').value);
   $('cls').onchange = () => { states($('state').value); changed(); paint(); };
   $('state').onchange = () => { changed(); paint(); };
   $('heat').onchange = () => { changed(); paint(); };
@@ -1037,7 +1112,7 @@ export function mountMonsterViewer(container, opts = {}) {
     const want = o.motions || EXPORT_MOTIONS;
     const clips = [];
     if (motionList && want !== 'none') {
-      const idle = motionList.idle, b = await bank(motionList.file);
+      const idle = idleId, b = await bank(motionList.file);
       const ids = want === 'current' ? (cur ? [cur.value === 'idle' ? idle : +cur.value] : []) : motionList.motions.map((r) => r[0]);
       let t0 = performance.now();
       for (let i = 0; i < ids.length; i++) {
@@ -1051,7 +1126,7 @@ export function mountMonsterViewer(container, opts = {}) {
       }
     } else if (glbIdle && want !== 'none' && (want === 'all' || (cur && cur.value === 'idle'))) {
       const clip = glbIdle.clone();
-      clip.name = 'motion ' + String(info.idle.motion).padStart(3, '0') + ' idle';
+      clip.name = 'motion ' + String(idleId).padStart(3, '0') + ' idle';
       clips.push(clip);
     }
     progress(-1, 0);
@@ -1138,7 +1213,7 @@ export function mountMonsterViewer(container, opts = {}) {
     },
     motions() { return motionList ? motionList.motions.map((r) => r.slice()) : []; },
     current() { return cur ? { value: cur.value, frames: cur.frames, time: act.time, paused: act.paused } : null; },
-    // a still frame of the playing motion (the idle loop when none plays and the glb has it)
+    // a still frame of the playing motion (the idle loop when none plays and the glb has it as its own animation)
     stepAnimation(t) {
       if (!act && glbIdle) startClip(glbIdle, { value: 'idle', frames: info.idle.frames });
       if (!act) return;

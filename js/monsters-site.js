@@ -1,13 +1,14 @@
 // The models site's monster page (monsters.html): the viewer (js/monster-viewer.js, the same module the main site's
 // 3D window imports), the address, and the list with pictures.
 //
-// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&hd=1&part=<n>&motion=<id or idle>
+// Address: ?m=<key>&class=<quest class>&state=<n>&heat=<column>&boxes=1&ground=0&layers=0&hd=1&part=<n>&motion=<id, idle or still>
 //          &look=<n> (the game's looks by phase, an entry that has them)
+//   motion: without it the idle loop plays; motion=still = the still pose (the model as stored).
 //   hd=1 / hd=0: High Grade (HD) on / off (without it: as the box was last left, else on). hdbase=<url of a folder of HD <key>.glb, with
 //   manifest.json one level up>: only on a local server (localhost, 127.0.0.1), for tests.
 //   key = manifest/monsters.json key (em011 = Rathalos, em011_e = Zenith Rathalos). The same in the hash works for
 //   links: monsters.html#em011&motion=12 (or #m=em011&motion=12).
-import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=8';
+import { mountMonsterViewer, loadManifest, title } from './monster-viewer.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,6 +23,7 @@ function linkParams() { // ?m=…&motion=…, and the same in the hash (#em011&m
 }
 const q0 = linkParams();
 let list = [];
+const PICTURES = 2; // one more when the monster pictures are drawn again: browsers keep the old ones (the main site's js/models.js has the same)
 
 const viewer = mountMonsterViewer(document.querySelector('.mm-viewer'), {
   pickLabel: 'Monster', heat: q0.get('heat'), boxes: q0.get('boxes') === '1', ground: q0.get('ground') !== '0',
@@ -56,7 +58,7 @@ function renderBrowse() {
     b.dataset.key = e.key;
     const img = b.appendChild(document.createElement('img'));
     img.alt = ''; img.width = 128; img.height = 128; img.loading = 'lazy'; img.decoding = 'async';
-    img.src = 'thumb/monster/' + e.key + '.webp';
+    img.src = 'thumb/monster/' + e.key + '.webp?v=' + PICTURES;
     b.appendChild(document.createElement('span')).className = 'mv-tile-name';
     b.lastChild.textContent = title(e);
     const i = b.appendChild(document.createElement('span'));
